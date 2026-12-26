@@ -47,6 +47,15 @@ pub fn ask(method: &str, target: &str, origin: &str, host: &str) -> std::io::Res
     Ok(Response { status: head[9..12].parse().unwrap(), head, body: data[end..].to_vec() })
 }
 
+pub fn post(target: &str, body: &str) -> u16 {
+    let mut stream = TcpStream::connect(("127.0.0.1", leonida_link::PORT)).unwrap();
+    write!(stream, "POST {target} HTTP/1.1\r\nHost: 127.0.0.1:47621\r\nOrigin: {SITE}\r\nContent-Length: {}\r\n\r\n", body.len()).unwrap();
+    let _ = stream.write_all(body.as_bytes()); // a list that is too long is refused before its end
+    let mut data = [0u8; 12];
+    stream.read_exact(&mut data).unwrap();
+    String::from_utf8_lossy(&data[9..]).parse().unwrap()
+}
+
 pub fn get(target: &str) -> Response {
     ask("GET", target, SITE, "127.0.0.1:47621").unwrap()
 }

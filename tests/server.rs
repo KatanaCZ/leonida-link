@@ -69,6 +69,10 @@ fn answers_the_tracker_only_and_follows_the_save() {
     }
     assert!(!ask("GET", "/v1/status", "https://evil.example", "127.0.0.1:47621").unwrap().head.contains("Allow-Origin"));
     assert_eq!(ask("POST", "/v1/save", SITE, "127.0.0.1:47621").unwrap().status, 405);
+    assert_eq!(ask("POST", "/v1/places", "https://evil.example", "127.0.0.1:47621").unwrap().status, 403);
+    assert_eq!(post("/v1/places", "leonida-places 1\ncards 1,2\n"), 204);
+    assert_eq!(post("/v1/places", "cards 1,2\n"), 400);
+    assert_eq!(post("/v1/places", &format!("leonida-places 1\n{}", " ".repeat(300_000))), 400);
     assert_eq!(get("/../../etc/passwd").status, 404);
     let asked = ask("OPTIONS", "/v1/save", SITE, "127.0.0.1:47621").unwrap();
     assert!(asked.status == 204 && asked.head.contains("Access-Control-Allow-Private-Network: true"));

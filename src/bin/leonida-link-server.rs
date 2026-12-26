@@ -27,5 +27,6 @@ fn main() {
     let chosen = near.iter().find_map(|dir| chosen_folder(dir));
     // The mod reads this line: it shows the notification in the game
     let updated = |found, french| say(&format!("{UPDATED} {found} {}", if french { "fr" } else { "en" }));
-    run_when_free(Config { near, chosen, updated }, say);
+    // No markers under PengVIn yet: the list is not used
+    run_when_free(Config { near, chosen, updated, places: |_, _| {} }, say);
 }

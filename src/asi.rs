@@ -1,5 +1,5 @@
-//! The .asi plugin: Windows, and Linux through Proton or Wine. Any ASI loader can load it. It calls no function of the
-//! game. ViceHook, when it is there, gives the log and draws the menu (`ingame`).
+//! The .asi plugin: Windows, and Linux through Proton or Wine. Any ASI loader can load it. ViceHook,
+//! when it is there, gives the log, draws the menu (`ingame`) and puts the markers on the map (`markers`).
 
 use std::ffi::{c_char, c_void, CString, OsString};
 use std::os::windows::ffi::OsStringExt;
@@ -60,7 +60,7 @@ extern "system" fn DllMain(module: *mut c_void, reason: u32, _reserved: *mut c_v
             }
             let game = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.to_path_buf()));
             let near = [own, game, std::env::current_dir().ok()].into_iter().flatten().collect();
-            server::run_when_free(server::Config { near, chosen, updated: |found, _| ingame::updated(found) }, say);
+            server::run_when_free(server::Config { near, chosen, updated: |found, _| ingame::updated(found), places: ingame::places }, say);
         });
     }
     1

@@ -1,4 +1,4 @@
-LEONIDA LINK 1.1.0
+LEONIDA LINK 1.2.0
 https://trackleonida.pages.dev
 
 FRANCAIS
@@ -13,10 +13,11 @@ Linux avec PengVIn (mods ABI 1.4)
   2. Copie le dossier leonida-link dans le dossier des mods de PengVIn.
   3. Active Leonida Link dans l'onglet Mods du lanceur, puis lance le jeu.
 
-Ensuite, sur Leonida Tracker : Ma sauvegarde, Lecture automatique, Connecter le jeu.
+Ensuite, sur Leonida Tracker : clique sur « Connecter le jeu », en haut de la page.
 
 Dans le jeu, une notification t'indique quand un nouvel objet est ajouté sur la page.
-Windows : F11 ouvre le menu du mod (touche à changer dans leonida-link.ini).
+Windows : F8 ouvre le menu du mod (touche à changer dans leonida-link.ini). Il peut aussi afficher
+ce qu'il te reste à trouver sur la carte du menu et la mini-carte du jeu.
 PengVIn : les notifications se coupent dans les réglages du mod.
 
 Sauvegarde introuvable ? Crée un fichier leonida-link.txt à côté du mod, avec le chemin
@@ -35,10 +36,11 @@ Linux with PengVIn (ABI 1.4 mods)
   2. Copy the leonida-link folder to PengVIn's mods folder.
   3. Turn on Leonida Link in the launcher's Mods tab, then start the game.
 
-Then, on Leonida Tracker: My save, Automatic reading, Connect the game.
+Then, on Leonida Tracker: click “Connect the game”, at the top of the page.
 
 In the game, a notification tells you when a new item is added on the page.
-Windows: F11 opens the mod's menu (change the key in leonida-link.ini).
+Windows: F8 opens the mod's menu (change the key in leonida-link.ini). It can also show what you
+have left to find on the game's pause menu map and minimap.
 PengVIn: turn the notifications off in the mod's settings.
 
 Save not found? Create a file named leonida-link.txt next to the mod, with the path of

@@ -32,6 +32,9 @@ pub extern "C" fn scriptWait(_ms: u32) {
         s.last = std::mem::take(&mut s.now);
     }
     std::thread::sleep(std::time::Duration::from_millis(5));
+    while STILL.load(std::sync::atomic::Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     let presses = std::mem::take(&mut *PRESSES.lock().unwrap());
     let handler = STATE.lock().unwrap().keys;
     if let Some(handler) = handler {
@@ -82,7 +85,184 @@ pub extern "C" fn setTexturePixels(id: i32, pixels: *const u32, w: i32, h: i32) 
     1
 }
 
+// The game: where the player stands, and its map, which has room for POOL.size markers
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Vector3(f32, f32, f32, f32);
+#[repr(C)]
+pub struct Info(u32, u32, u32, f32);
+struct Marker {
+    id: i32,
+    at: (f32, f32),
+    style: u32,
+    sprite: u32,
+    /// The game changes the icon a little after it was asked, as the real one does.
+    next: Option<(std::time::Instant, u32)>,
+    colour: u32,
+    label: u32,
+    modifiers: Vec<u32>,
+}
+/// What the mod reads in the memory of the game: `entry`, `size` and `used` as the real one has them.
+#[repr(C)]
+struct Pool {
+    entries: u64,
+    entry: u32,
+    size: u32,
+    used: u32,
+}
+static mut POOL: Pool = Pool { entries: 0, entry: 0x150, size: 400, used: 0 };
+static mut POOL_AT: u64 = 0;
+static mut CODE: [u8; 7] = [0x4C, 0x8B, 0x35, 0, 0, 0, 0];
+/// The markers of the game itself, but for the one of testPlayer.
+static mut OTHERS: u32 = 0;
+static REFUSED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// `mov r14, [POOL_AT]`, as in the game.
+#[no_mangle]
+pub unsafe extern "C" fn patternFind(pattern: *const c_char, count: *mut i32) -> *const u8 {
+    assert!(CStr::from_ptr(pattern).to_str().unwrap().starts_with("4C 8B 35 ? ? ? ? 49 8B 56 28"));
+    POOL_AT = &raw const POOL as u64;
+    let code = &raw mut CODE as *mut u8;
+    let far = (&raw const POOL_AT as i64 - (code as i64 + 7)) as i32;
+    std::ptr::copy_nonoverlapping(far.to_le_bytes().as_ptr(), code.add(3), 4);
+    *count = 1;
+    code
+}
+#[no_mangle]
+pub unsafe extern "C" fn memRead(at: *const c_void, out: *mut c_void, size: usize) -> i32 {
+    let map = MAP.lock().unwrap();
+    POOL.used = (map.1.len() as u32 + OTHERS).min(POOL.size);
+    std::ptr::copy_nonoverlapping(at as *const u8, out as *mut u8, size);
+    1
+}
+static MAP: Mutex<(i32, Vec<Marker>)> = Mutex::new((0, Vec::new()));
+static LABELS: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
+static PLAYER: Mutex<Option<(f32, f32)>> = Mutex::new(None);
+static NATIVE: Mutex<(u64, Vec<u64>, [u64; 16])> = Mutex::new((0, Vec::new(), [0; 16]));
+
+fn on_marker(id: i32, change: impl FnOnce(&mut Marker)) -> i32 {
+    MAP.lock().unwrap().1.iter_mut().find(|m| m.id == id).map(change).is_some() as i32
+}
+#[no_mangle]
+pub extern "C" fn nativeExists(id: u64) -> i32 {
+    matches!(id, 0x6471F11FF69D8A77 | 0x6C660BB25792A0F9 | 0x40E921D099D2C9B5) as i32
+}
+#[no_mangle]
+pub extern "C" fn nativeInit(id: u64) {
+    let mut n = NATIVE.lock().unwrap();
+    (n.0, n.1) = (id, Vec::new());
+}
+#[no_mangle]
+pub extern "C" fn nativePush64(cell: u64) {
+    NATIVE.lock().unwrap().1.push(cell);
+}
+#[no_mangle]
+pub extern "C" fn nativeCall() -> *mut u64 {
+    let mut n = NATIVE.lock().unwrap();
+    n.2 = [0; 16];
+    if n.0 == 0x40E921D099D2C9B5 {
+        let (id, modifier) = (n.1[0] as i32, n.1[1] as u32);
+        n.2[0] = on_marker(id, |m| m.modifiers.push(modifier)) as u64;
+        return n.2.as_mut_ptr();
+    }
+    if let Some((x, y)) = *PLAYER.lock().unwrap() {
+        if n.0 == 0x6471F11FF69D8A77 {
+            (n.2[0], n.2[1]) = (7, 8);
+        } else {
+            assert_eq!(n.1, [7, 8, 1]);
+            n.2[0] = x.to_bits() as u64 | (y.to_bits() as u64) << 32;
+        }
+    }
+    n.2.as_mut_ptr()
+}
+#[no_mangle]
+pub extern "C" fn mapMarkerAdd(at: Vector3, style: u32) -> i32 {
+    let mut map = MAP.lock().unwrap();
+    if unsafe { map.1.len() as u32 + OTHERS >= POOL.size } {
+        REFUSED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        return 0;
+    }
+    map.0 += 1;
+    let id = map.0;
+    map.1.push(Marker { id, at: (at.0, at.1), style, sprite: 0, next: None, colour: 0, label: 0, modifiers: Vec::new() });
+    id
+}
+#[no_mangle]
+pub extern "C" fn mapMarkerRemove(id: i32) -> i32 {
+    let mut map = MAP.lock().unwrap();
+    let had = map.1.len();
+    map.1.retain(|m| m.id != id);
+    (map.1.len() < had) as i32
+}
+#[no_mangle]
+pub extern "C" fn mapMarkerSprite(id: i32, sprite: u32) -> i32 {
+    on_marker(id, |m| m.next = Some((std::time::Instant::now(), sprite)))
+}
+#[no_mangle]
+pub extern "C" fn mapMarkerColour(id: i32, colour: u32) -> i32 {
+    on_marker(id, |m| m.colour = colour)
+}
+#[no_mangle]
+pub extern "C" fn mapMarkerName(id: i32, label: u32) -> i32 {
+    on_marker(id, |m| m.label = label)
+}
+#[no_mangle]
+pub extern "C" fn mapMarkerInfo(id: i32, out: *mut Info) -> i32 {
+    on_marker(id, |m| {
+        if let Some((_, sprite)) = m.next.take_if(|n| n.0.elapsed().as_millis() >= 60) {
+            m.sprite = sprite;
+        }
+        unsafe { *out = Info(m.style, m.sprite, 0, 1.0) }
+    })
+}
+#[no_mangle]
+pub extern "C" fn textLabelSet(label: u32, text: *const c_char) -> i32 {
+    let mut labels = LABELS.lock().unwrap();
+    labels.retain(|l| l.0 != label);
+    labels.push((label, unsafe { CStr::from_ptr(text) }.to_str().unwrap().into()));
+    1
+}
+
 // For the test
+/// The pool has `size` places, `others` of them taken by the game. `entry` other than 0x150: a build the mod does not know.
+#[no_mangle]
+pub unsafe extern "C" fn testPool(size: u32, others: u32, entry: u32) {
+    let _map = MAP.lock().unwrap();
+    (POOL.size, OTHERS, POOL.entry) = (size, others, entry);
+}
+static STILL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The map of the menu is open: no script runs.
+#[no_mangle]
+pub extern "C" fn testStill(still: i32) {
+    STILL.store(still != 0, std::sync::atomic::Ordering::SeqCst);
+}
+/// How many times the game had no room for a marker.
+#[no_mangle]
+pub extern "C" fn testRefused() -> u32 {
+    REFUSED.load(std::sync::atomic::Ordering::SeqCst)
+}
+/// The player stands there; `keep` 0: another save is loaded, the map is empty but for a marker of the game's own.
+#[no_mangle]
+pub extern "C" fn testPlayer(x: f32, y: f32, keep: i32) {
+    *PLAYER.lock().unwrap() = Some((x, y));
+    if keep == 0 {
+        let mut map = MAP.lock().unwrap();
+        let id = map.1.first().map_or(1, |m| m.id);
+        map.1 = vec![Marker { id, at: (0.0, 0.0), style: 1, sprite: 1, next: None, colour: 0, label: 0, modifiers: Vec::new() }];
+    }
+}
+/// `<name> <x> <y> <colour>` for each marker, in order, then ` menu only` for one kept off the minimap.
+#[no_mangle]
+pub extern "C" fn testMap(out: *mut u8, size: usize) -> usize {
+    let labels = LABELS.lock().unwrap();
+    let name = |l: u32| labels.iter().find(|n| n.0 == l).map_or("the game's own", |n| &n.1);
+    let mut lines: Vec<String> = MAP.lock().unwrap().1.iter().map(|m| format!("{} {} {} {:08x}{}", name(m.label), m.at.0, m.at.1, m.colour, if m.modifiers.contains(&0xB170E8AF) { " menu only" } else { "" })).collect();
+    lines.sort();
+    let text = lines.join("\n");
+    let n = text.len().min(size);
+    unsafe { std::ptr::copy_nonoverlapping(text.as_ptr(), out, n) };
+    n
+}
 #[no_mangle]
 pub extern "C" fn testPress(key: u32) {
     PRESSES.lock().unwrap().push(key);

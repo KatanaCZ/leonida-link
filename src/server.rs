@@ -3,6 +3,7 @@
 //!   GET /v1/status             200 {"app":"leonida-link","version":"1.0.0"}
 //!   GET /v1/save?since=<key>   200 the save, 204 nothing new since that key, 404 no story save, 503 try again
 //!   GET /v1/updated?key=<key>&found=<n>&lang=<fr|en>   204: the page has read that save and shows n new items
+//!   POST /v1/places            204: the places left to find or do (see `places`), 400 when the text is not a list
 //!
 //! A save is: the length of a JSON text (4 bytes, little endian), {"key","version","files":[{"path","size"}]}, then the files one
 //! after the other. They are the game's own files, still encrypted.
@@ -14,11 +15,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::places::{self, Place};
 use crate::saves::{self, Answer, Bundle};
 use crate::{PORT, VERSION};
 
 const SITE: &str = "trackleonida.pages.dev";
 const MAX_REQUEST: usize = 16 * 1024;
+const MAX_BODY: usize = 256 * 1024;
 const MAX_CLIENTS: usize = 8;
 
 pub struct Config {
@@ -28,6 +31,8 @@ pub struct Config {
     pub chosen: Option<PathBuf>,
     /// The page shows this many new items; true when it is in French.
     pub updated: fn(u32, bool),
+    /// The page sent the places left; `text` is what it sent, to keep.
+    pub places: fn(Vec<Place>, &str),
 }
 
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -116,23 +121,36 @@ fn route(target: &str, config: &Config) -> Reply {
     }
 }
 
-fn read_request(stream: &mut TcpStream) -> io::Result<String> {
+/// The headers, and the start of the body that came with them.
+fn read_request(stream: &mut TcpStream) -> io::Result<(String, Vec<u8>)> {
     let mut data = Vec::new();
     let mut part = [0u8; 2048];
-    while !data.windows(4).any(|w| w == b"\r\n\r\n") {
+    let end = loop {
+        if let Some(at) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+            break at + 4;
+        }
         let n = stream.read(&mut part)?;
         if n == 0 || data.len() + n > MAX_REQUEST {
             return Err(io::ErrorKind::InvalidData.into());
         }
         data.extend(&part[..n]);
-    }
-    String::from_utf8(data).map_err(|_| io::ErrorKind::InvalidData.into())
+    };
+    let body = data.split_off(end);
+    Ok((String::from_utf8(data).map_err(|_| io::ErrorKind::InvalidData)?, body))
+}
+
+fn read_body(stream: &mut TcpStream, mut body: Vec<u8>, length: &str) -> Option<String> {
+    let length = length.parse().ok().filter(|n| (body.len()..=MAX_BODY).contains(n))?;
+    let had = body.len();
+    body.resize(length, 0);
+    stream.read_exact(&mut body[had..]).ok()?;
+    String::from_utf8(body).ok()
 }
 
 fn serve(mut stream: TcpStream, config: &Config) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(10)))?;
-    let request = read_request(&mut stream)?;
+    let (request, body) = read_request(&mut stream)?;
     let mut lines = request.split("\r\n");
     let mut first = lines.next().unwrap_or("").split(' ');
     let (method, target) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
@@ -145,6 +163,13 @@ fn serve(mut stream: TcpStream, config: &Config) -> io::Result<()> {
     } else {
         match method {
             "GET" => route(target, config),
+            "POST" if target == "/v1/places" => match read_body(&mut stream, body, header("content-length")).and_then(|t| Some((places::parse(&t)?, t))) {
+                Some((list, text)) => {
+                    (config.places)(list, &text);
+                    Reply::empty("204 No Content")
+                }
+                None => Reply::empty("400 Bad Request"),
+            },
             "OPTIONS" => Reply::empty("204 No Content"),
             _ => Reply::empty("405 Method Not Allowed"),
         }
@@ -160,7 +185,7 @@ fn serve(mut stream: TcpStream, config: &Config) -> io::Result<()> {
         head += &format!("Access-Control-Allow-Origin: {origin}\r\n");
         if method == "OPTIONS" {
             // The second line is asked by Chromium before a public site may reach this computer
-            head += "Access-Control-Allow-Methods: GET\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n";
+            head += "Access-Control-Allow-Methods: GET, POST\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n";
         }
     }
     head += "\r\n";
