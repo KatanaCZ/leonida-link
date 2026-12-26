@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/Version-1.0.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
+  <img alt="Version 1.1.0" src="https://img.shields.io/badge/Version-1.1.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
   <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="Licence GPL 3.0" src="https://img.shields.io/badge/Licence-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
@@ -35,18 +35,18 @@ Leonida Link suit les **sauvegardes** : un objet ramassé apparaît après la sa
 
 <img align="right" width="380" src="docs/guide-fr.webp" alt="Le guide d’installation sur Leonida Tracker">
 
-Le site te guide aussi pas à pas : **Ma sauvegarde**, puis **Mise à jour automatique**.
+Le site te guide aussi pas à pas : **Ma sauvegarde**, puis **Lecture automatique**.
 
 ### Windows
 
 1. Installe [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest), si tu ne l’as pas déjà.
-2. Télécharge [leonida-link-vicehook-1.0.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.0.0.zip).
+2. Télécharge [leonida-link-vicehook-1.1.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.1.0.zip).
 3. Ferme le jeu et copie `LeonidaLink.asi` à côté de `ViceHook.dll`, dans le dossier `mods`.
 4. Lance le jeu.
 
 ### Linux avec PengVIn
 
-1. Télécharge [leonida-link-pengvin-1.0.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.0.0.zip).
+1. Télécharge [leonida-link-pengvin-1.1.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.1.0.zip).
 2. Ferme le jeu et copie le dossier `leonida-link` dans le dossier des mods de PengVIn.
 3. Active Leonida Link dans l’onglet **Mods** du lanceur, puis lance le jeu.
 
@@ -58,11 +58,24 @@ Jeu lancé, ouvre [Leonida Tracker](https://trackleonida.pages.dev) et clique su
 
 <br clear="right">
 
+## Dans le jeu
+
+<img align="right" width="380" src="docs/ingame-fr.webp" alt="Le menu de Leonida Link et sa notification dans le jeu">
+
+Quand Leonida Tracker affiche un nouvel objet, une notification te le dit dans le jeu. Elle arrive après la sauvegarde du jeu, si la page est ouverte et connectée.
+
+- **Windows** : `F11` ouvre le menu. Il indique si la page est connectée, active ou coupe les notifications et change la langue. Il se contrôle avec les flèches et Entrée, ou à la manette.
+- **Linux** : les notifications s’activent dans les réglages du mod, dans PengVIn.
+
+Pour changer la touche, modifie la ligne `key` de `leonida-link.ini`, à côté du mod, puis relance le jeu.
+
+<br clear="right">
+
 ## Confidentialité
 
 | Garantie | En pratique |
 |---|---|
-| **Lecture seule** | Le mod ne modifie jamais ta sauvegarde et n’appelle aucune fonction du jeu. |
+| **Lecture seule** | Le mod ne modifie jamais ta sauvegarde et n’appelle aucune fonction du jeu. Il n’écrit que ses propres réglages, `leonida-link.ini`. |
 | **Sur ton ordinateur** | Il écoute sur `127.0.0.1`, port `47621`. Aucun autre appareil ne peut le joindre. |
 | **Un seul site** | Il ne donne la sauvegarde qu’à Leonida Tracker. Les autres sites sont refusés. |
 | **Code ouvert** | Chaque téléchargement contient le code source complet. |
@@ -76,11 +89,20 @@ Jeu lancé, ouvre [Leonida Tracker](https://trackleonida.pages.dev) et clique su
 Cherche cette ligne dans `ViceHook.log` (dossier `mods`), ou dans le journal de PengVIn :
 
 ```text
-Leonida Link 1.0.0: ready on 127.0.0.1:47621
+Leonida Link 1.1.0: ready on 127.0.0.1:47621
 ```
 
 - **La ligne manque** : le mod n’est pas dans le bon dossier.
 - **La ligne est là** : un bloqueur de publicités, Brave ou une permission refusée bloque la connexion. Safari ne la permet pas.
+- **Zen ou Firefox** : le navigateur attend ta réponse près de la barre d’adresse. Coche l’option pour retenir ton choix, puis accepte.
+
+</details>
+
+<details>
+<summary><b>Pas de menu dans le jeu</b></summary>
+<br>
+
+Le menu demande ViceHook 0.16.0 ou plus récent. Si un autre mod utilise `F11`, choisis une autre touche dans `leonida-link.ini`.
 
 </details>
 
@@ -125,7 +147,7 @@ cargo test
 | Windows | `leonida_link.dll`, à renommer en `LeonidaLink.asi` |
 | PengVIn | `libleonida_link.so`, `leonida-link-server` |
 
-`tests/pengvin.sh` teste la version Linux. `src/server.rs` décrit les échanges entre la page et le mod.
+`tests/pengvin.sh` teste la version Linux, `tests/menu.rs` le menu dans le jeu. `src/server.rs` décrit les échanges entre la page et le mod.
 
 ---
 

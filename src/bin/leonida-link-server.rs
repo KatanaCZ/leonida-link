@@ -4,6 +4,12 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 
 use leonida_link::server::{chosen_folder, run_when_free, Config};
+use leonida_link::UPDATED;
+
+fn say(text: &str) {
+    let _ = writeln!(std::io::stdout(), "{text}"); // nobody may be reading
+    let _ = std::io::stdout().flush();
+}
 
 fn main() {
     let mut args: Vec<_> = std::env::args_os().skip(1).collect();
@@ -19,8 +25,7 @@ fn main() {
     let mut near: Vec<PathBuf> = args.into_iter().map(PathBuf::from).collect();
     near.extend(std::env::current_exe().ok().and_then(|p| Some(p.parent()?.to_path_buf())));
     let chosen = near.iter().find_map(|dir| chosen_folder(dir));
-    run_when_free(Config { near, chosen }, |text| {
-        let _ = writeln!(std::io::stdout(), "{text}"); // nobody may be reading
-        let _ = std::io::stdout().flush();
-    });
+    // The mod reads this line: it shows the notification in the game
+    let updated = |found, french| say(&format!("{UPDATED} {found} {}", if french { "fr" } else { "en" }));
+    run_when_free(Config { near, chosen, updated }, say);
 }

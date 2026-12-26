@@ -22,10 +22,18 @@ for _ in $(seq 50); do ask -o /dev/null http://127.0.0.1:47621/v1/status && brea
 ask http://127.0.0.1:47621/v1/status | grep -q '"app":"leonida-link"'
 ask http://127.0.0.1:47621/v1/save?since= | grep -aq 'SARC0015~f3ad35e1a05a7da0/v7/0'
 test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:47621/v1/save)" = 403
+told() { ask -o /dev/null "http://127.0.0.1:47621/v1/updated?key=00000000000000$1&found=$2&lang=$3"; sleep .3; }
+told a1 1 fr
+told a2 3 en
+printf n >&9; sleep .3 # notifications off
+told a3 7 en
 exec 9>&- # the game stops
 wait %1
 cat "$work/log"
 grep -q 'ready on 127.0.0.1:47621' "$work/log"
+grep -qx 'toast 5000: Leonida Tracker mis à jour : 1 nouvel objet trouvé' "$work/log"
+grep -qx 'toast 5000: Leonida Tracker updated: 3 new items found' "$work/log"
+if grep -q '7 new\|@updated' "$work/log"; then echo 'a notification while they are off' >&2; exit 1; fi
 sleep .5
 if ask -o /dev/null http://127.0.0.1:47621/v1/status; then echo 'the program outlived the game' >&2; exit 1; fi
 echo 'PengVIn mod: OK'

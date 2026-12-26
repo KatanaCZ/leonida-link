@@ -1,8 +1,9 @@
 //! The native Linux mod for PengVIn. PengVIn cuts the game off from the network, and lets a mod that says so in mod.toml
 //! start a program that is not. So this library only starts `leonida-link-server`, which is beside it, and tells it to stop by
-//! closing its input: that also happens by itself if the game crashes.
+//! closing its input: that also happens by itself if the game crashes. When the program says the page shows new items, PengVIn
+//! shows a notification. The switch for it is in PengVIn's own settings of the mod.
 //!
-//! The structures follow sdk/pengvin_mod.h (PengVIn, GPL-3.0-or-later); tests/abi.c checks the offsets against it.
+//! The structures follow sdk/pengvin_mod.h (PengVIn, GPL-3.0-or-later); tests/host.c checks the offsets against it.
 
 use std::ffi::{c_char, CString, OsStr};
 use std::fs::{File, Permissions};
@@ -11,7 +12,11 @@ use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+
+use crate::settings::updated_words;
+use crate::UPDATED;
 
 const ABI: u32 = 1;
 const NETWORK: u32 = 1;
@@ -50,7 +55,12 @@ pub struct Host {
     ctx: usize,
     log: Option<extern "C" fn(usize, u8, Utf8)>,
     toast: Option<extern "C" fn(usize, Utf8, u32)>,
-    unused: [usize; 78], // from `actions` to `world`
+    actions: [usize; 5],
+    config_ctx: usize,
+    register_bool: Option<extern "C" fn(usize, Utf8, Utf8, Utf8, bool, extern "C" fn(usize, u32, bool), usize) -> u32>,
+    config: [usize; 4], // from `register_int` to `register_button`
+    get_bool: Option<extern "C" fn(usize, u32) -> bool>,
+    unused: [usize; 66], // from `set_bool` to `world`
     mod_dir: Utf8,
     unused2: [usize; 60], // from `actions_ext` to `screens`
     programs_ctx: usize,
@@ -85,6 +95,8 @@ pub struct Callbacks {
 }
 
 const _: () = {
+    assert!(std::mem::offset_of!(Host, config_ctx) == 120);
+    assert!(std::mem::offset_of!(Host, get_bool) == 168);
     assert!(std::mem::offset_of!(Host, mod_dir) == 704);
     assert!(std::mem::offset_of!(Host, programs_ctx) == 1200);
     assert!(std::mem::size_of::<Host>() == 1216);
@@ -95,6 +107,33 @@ const _: () = {
 
 /// The program runs as long as this stays open.
 static ALIVE: Mutex<Option<PipeWriter>> = Mutex::new(None);
+static NOTIFY: AtomicBool = AtomicBool::new(true);
+
+extern "C" fn on_notify(_user: usize, _id: u32, on: bool) {
+    NOTIFY.store(on, Ordering::Relaxed);
+}
+
+fn settings(host: &Host) {
+    let Some(register) = host.register_bool else { return };
+    let french = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(std::env::var_os).find(|v| !v.is_empty()).is_some_and(|v| v.as_bytes().starts_with(b"fr"));
+    let (label, about) = if french {
+        ("Notifications", "Affiche un message quand Leonida Tracker montre un nouvel objet.")
+    } else {
+        ("Notifications", "Shows a message when Leonida Tracker has a new item.")
+    };
+    let id = register(host.config_ctx, Utf8::of("notifications"), Utf8::of(label), Utf8::of(about), true, on_notify, 0);
+    if let (Some(get), true) = (host.get_bool, id != 0) {
+        NOTIFY.store(get(host.config_ctx, id), Ordering::Relaxed); // what the player chose last time
+    }
+}
+
+/// `@updated 3 fr`, from the program.
+fn updated(line: &str) -> Option<String> {
+    let mut words = line.strip_prefix(UPDATED)?.split_whitespace();
+    let found = words.next()?.parse().ok()?;
+    let (title, text) = updated_words(found, words.next() == Some("fr"));
+    Some(format!("{title} : {text}").replace(" : ", if title.ends_with("updated") { ": " } else { " : " }))
+}
 
 #[derive(Clone, Copy)]
 struct Log(usize, Option<extern "C" fn(usize, u8, Utf8)>);
@@ -128,6 +167,7 @@ fn start(host: &Host, log: Log) -> Result<(), String> {
         return Err(format!("PengVIn refused to start it: {}", std::io::Error::from_raw_os_error(failed)));
     }
     *ALIVE.lock().unwrap_or_else(|e| e.into_inner()) = Some(alive);
+    let toast = host.toast;
     for (fd, level) in [(started.output, INFO), (started.errors, ERROR)] {
         if fd < 0 {
             continue;
@@ -136,7 +176,11 @@ fn start(host: &Host, log: Log) -> Result<(), String> {
         let lines = BufReader::new(unsafe { File::from_raw_fd(fd) }).lines();
         let _ = std::thread::Builder::new().name("leonida-link".into()).spawn(move || {
             for line in lines.map_while(Result::ok) {
-                log.say(level, &line);
+                match (updated(&line), toast) {
+                    (Some(text), Some(toast)) if NOTIFY.load(Ordering::Relaxed) => toast(log.0, Utf8::of(&text), 5000),
+                    (Some(_), _) => {}
+                    (None, _) => log.say(level, &line),
+                }
             }
         });
     }
@@ -159,6 +203,7 @@ pub unsafe extern "C" fn pengvin_mod_entry(host: *const Host, callbacks: *mut Ca
     }
     let host = &*host;
     let log = Log(host.ctx, host.log);
+    settings(host);
     if let Err(e) = start(host, log) {
         log.say(ERROR, &format!("Leonida Link: {e}"));
         return false;

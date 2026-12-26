@@ -2,16 +2,17 @@
 //!
 //!   GET /v1/status             200 {"app":"leonida-link","version":"1.0.0"}
 //!   GET /v1/save?since=<key>   200 the save, 204 nothing new since that key, 404 no story save, 503 try again
+//!   GET /v1/updated?key=<key>&found=<n>&lang=<fr|en>   204: the page has read that save and shows n new items
 //!
-//! A save is: the length of a JSON text (4 bytes, little endian), {"key","files":[{"path","size"}]}, then the files one
+//! A save is: the length of a JSON text (4 bytes, little endian), {"key","version","files":[{"path","size"}]}, then the files one
 //! after the other. They are the game's own files, still encrypted.
 
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::saves::{self, Answer, Bundle};
 use crate::{PORT, VERSION};
@@ -25,6 +26,24 @@ pub struct Config {
     pub near: Vec<PathBuf>,
     /// The saves folder the player wrote in leonida-link.txt.
     pub chosen: Option<PathBuf>,
+    /// The page shows this many new items; true when it is in French.
+    pub updated: fn(u32, bool),
+}
+
+static STOP: AtomicBool = AtomicBool::new(false);
+static PAGE_SEEN: Mutex<Option<Instant>> = Mutex::new(None);
+/// The save last told as shown: several tabs can follow the same game.
+static TOLD: Mutex<String> = Mutex::new(String::new());
+
+/// When a page of the tracker last asked for the save.
+pub fn page_seen() -> Option<Instant> {
+    *PAGE_SEEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Frees the port, for another copy of the mod. It does not wait.
+pub fn stop() {
+    STOP.store(true, Ordering::Release);
+    let _ = std::thread::Builder::new().spawn(|| TcpStream::connect((Ipv4Addr::LOCALHOST, PORT))); // wakes the listener
 }
 
 /// Only the tracker may read the save: the published site, its previews, and a copy run on this computer.
@@ -58,7 +77,7 @@ impl Reply {
 fn pack(bundle: Bundle) -> Vec<u8> {
     // Paths are SARC<digits>~<hex>/v<N>/<0|1> and the key is hexadecimal: nothing to escape
     let list: Vec<String> = bundle.files.iter().map(|(path, bytes)| format!(r#"{{"path":"{path}","size":{}}}"#, bytes.len())).collect();
-    let head = format!(r#"{{"key":"{}","files":[{}]}}"#, bundle.key, list.join(","));
+    let head = format!(r#"{{"key":"{}","version":"{VERSION}","files":[{}]}}"#, bundle.key, list.join(","));
     let mut out = (head.len() as u32).to_le_bytes().to_vec();
     out.extend(head.as_bytes());
     for (_, bytes) in &bundle.files {
@@ -69,16 +88,29 @@ fn pack(bundle: Bundle) -> Vec<u8> {
 
 fn route(target: &str, config: &Config) -> Reply {
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let value = |name: &str| query.split('&').filter_map(|p| p.split_once('=')).find(|(n, _)| *n == name).map_or("", |(_, v)| v);
     match path {
         "/v1/status" => Reply { status: "200 OK", kind: "application/json", body: format!(r#"{{"app":"leonida-link","version":"{VERSION}"}}"#).into_bytes() },
         "/v1/save" => {
-            let since = query.split('&').find_map(|p| p.strip_prefix("since=")).unwrap_or("");
-            match saves::read(&saves::roots(&config.near, config.chosen.as_deref()), since) {
+            *PAGE_SEEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+            match saves::read(&saves::roots(&config.near, config.chosen.as_deref()), value("since")) {
                 Ok(Answer::New(bundle)) => Reply { status: "200 OK", kind: "application/octet-stream", body: pack(bundle) },
                 Ok(Answer::Same) => Reply::empty("204 No Content"),
                 Ok(Answer::None) => Reply::empty("404 Not Found"),
                 Err(_) => Reply::empty("503 Service Unavailable"),
             }
+        }
+        "/v1/updated" => {
+            let key = value("key");
+            let Some(found) = value("found").parse().ok().filter(|n| (1..10_000).contains(n) && key.len() == 16) else {
+                return Reply::empty("400 Bad Request");
+            };
+            let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+            if *told != key {
+                key.clone_into(&mut told);
+                (config.updated)(found, value("lang") == "fr");
+            }
+            Reply::empty("204 No Content")
         }
         _ => Reply::empty("404 Not Found"),
     }
@@ -149,11 +181,14 @@ pub fn listen() -> io::Result<TcpListener> {
     TcpListener::bind((Ipv4Addr::LOCALHOST, PORT))
 }
 
-/// Answers until the process ends.
+/// Answers until the process ends, or `stop`.
 pub fn run(listener: TcpListener, config: Config) {
     let config = Arc::new(config);
     let clients = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
+        if STOP.load(Ordering::Acquire) {
+            return;
+        }
         let Ok(stream) = stream else {
             std::thread::sleep(Duration::from_millis(200));
             continue;
@@ -174,7 +209,7 @@ pub fn run(listener: TcpListener, config: Config) {
 /// Waits for the port as long as it takes: the launcher and the game may both load the mod.
 pub fn run_when_free(config: Config, mut say: impl FnMut(&str)) {
     let mut told = false;
-    loop {
+    while !STOP.load(Ordering::Acquire) {
         match listen() {
             Ok(listener) => {
                 say(&format!("Leonida Link {VERSION}: ready on 127.0.0.1:{PORT}"));
@@ -185,7 +220,7 @@ pub fn run_when_free(config: Config, mut say: impl FnMut(&str)) {
                     say(&format!("Leonida Link {VERSION}: port {PORT} is taken, waiting ({e})"));
                     told = true;
                 }
-                std::thread::sleep(Duration::from_secs(5));
+                std::thread::sleep(Duration::from_secs(2));
             }
         }
     }
