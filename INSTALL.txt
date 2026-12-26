@@ -37,9 +37,7 @@ Save not found? Create a file named leonida-link.txt next to the mod, with the p
 your saves folder on the first line, then restart the game.
 
 
-CREDITS
+LICENSE
 
-KatanaCZ. Thanks to Dimouch-Mod (Leonida-Map-Tracker), Matotoru (LootGoblin Tracker),
-Ethan Aldrich (ViceHook) and PengVIn.
 GPL-3.0-or-later: see LICENSE.txt, and the source folder for the code.
 Not affiliated with Rockstar Games or Take-Two Interactive.
