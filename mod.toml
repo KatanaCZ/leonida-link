@@ -1,0 +1,8 @@
+name = "Leonida Link"
+version = "1.0.0"
+author = "KatanaCZ"
+description = "Sends your story save to Leonida Tracker in the browser of this computer. Reads the save only, never changes it."
+library = "libleonida_link.so"
+enabled = false
+abi = "1.4"
+network = true

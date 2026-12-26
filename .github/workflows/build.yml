@@ -1,0 +1,54 @@
+name: Build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked
+      - run: cargo test --locked
+      - run: Copy-Item target/release/leonida_link.dll LeonidaLink.asi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: LeonidaLink.asi
+          if-no-files-found: error
+  linux:
+    runs-on: ubuntu-22.04 # its C library is old enough for SteamOS and the current distributions
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo build --release --locked --lib
+      # Static: it runs on every distribution
+      - run: cargo build --release --locked --bin leonida-link-server --target x86_64-unknown-linux-musl
+      - run: cargo test --locked
+      - name: Lay out the mod folder
+        run: |
+          mkdir -p dist/leonida-link
+          cp mod.toml LICENSE README.md target/release/libleonida_link.so target/x86_64-unknown-linux-musl/release/leonida-link-server dist/leonida-link/
+      - name: Check the C library it needs
+        run: |
+          newest=$(objdump -T dist/leonida-link/libleonida_link.so | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "$newest"
+          test "$(printf '%s\nGLIBC_2.34\n' "$newest" | sort -V | tail -1)" = GLIBC_2.34
+          file dist/leonida-link/leonida-link-server | grep -E 'static(ally|-pie) linked'
+          nm -D --defined-only dist/leonida-link/libleonida_link.so
+      - run: bash tests/pengvin.sh dist/leonida-link
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pengvin
+          path: dist/leonida-link
+          if-no-files-found: error
+  wine:
+    needs: windows
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows }
+      - run: sudo apt-get update -q && sudo apt-get install -yq wine64 wine mingw-w64
+      - run: bash tests/wine.sh LeonidaLink.asi

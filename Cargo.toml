@@ -1,0 +1,20 @@
+[package]
+name = "leonida_link"
+version = "1.0.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Sends the GTA VI story save to Leonida Tracker, in the browser of the same computer"
+
+[lib]
+# LeonidaLink.asi on Windows and Proton, libleonida_link.so for PengVIn; rlib for the program and the tests
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "leonida-link-server"
+path = "src/bin/leonida-link-server.rs"
+
+[profile.release]
+opt-level = 2
+lto = true
+strip = true
