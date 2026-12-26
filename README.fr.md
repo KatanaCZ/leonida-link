@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Version 1.0.0" src="https://img.shields.io/badge/Version-1.0.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
-  <img alt="Linux Proton · Wine · PengVIn" src="https://img.shields.io/badge/Linux-Proton_·_Wine_·_PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
+  <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="Licence GPL 3.0" src="https://img.shields.io/badge/Licence-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
 </p>
 
@@ -37,7 +37,7 @@ Leonida Link suit les **sauvegardes** : un objet ramassé apparaît après la sa
 
 Le site te guide aussi pas à pas : **Ma sauvegarde**, puis **Mise à jour automatique**.
 
-### Windows, ou Linux avec Proton ou Wine
+### Windows
 
 1. Installe [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest), si tu ne l’as pas déjà.
 2. Télécharge [leonida-link-vicehook-1.0.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.0.0.zip).
@@ -122,10 +122,10 @@ cargo test
 
 | Système | Fichiers produits |
 |---|---|
-| Windows, Proton, Wine | `leonida_link.dll`, à renommer en `LeonidaLink.asi` |
+| Windows | `leonida_link.dll`, à renommer en `LeonidaLink.asi` |
 | PengVIn | `libleonida_link.so`, `leonida-link-server` |
 
-`tests/pengvin.sh` et `tests/wine.sh` testent les versions Linux. `src/server.rs` décrit les échanges entre la page et le mod.
+`tests/pengvin.sh` teste la version Linux. `src/server.rs` décrit les échanges entre la page et le mod.
 
 ---
 

@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Version 1.0.0" src="https://img.shields.io/badge/Version-1.0.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
-  <img alt="Linux Proton · Wine · PengVIn" src="https://img.shields.io/badge/Linux-Proton_·_Wine_·_PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
+  <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="License GPL 3.0" src="https://img.shields.io/badge/License-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
 </p>
 
@@ -37,7 +37,7 @@ Leonida Link follows the **saves**: an item you pick up shows after the game's n
 
 The site also guides you step by step: **My save**, then **Automatic updates**.
 
-### Windows, or Linux with Proton or Wine
+### Windows
 
 1. Install [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) if you don't have it yet.
 2. Download [leonida-link-vicehook-1.0.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.0.0.zip).
@@ -122,10 +122,10 @@ cargo test
 
 | System | Files made |
 |---|---|
-| Windows, Proton, Wine | `leonida_link.dll`, to rename to `LeonidaLink.asi` |
+| Windows | `leonida_link.dll`, to rename to `LeonidaLink.asi` |
 | PengVIn | `libleonida_link.so`, `leonida-link-server` |
 
-`tests/pengvin.sh` and `tests/wine.sh` test the Linux versions. `src/server.rs` describes what the page and the mod say to each other.
+`tests/pengvin.sh` tests the Linux version. `src/server.rs` describes what the page and the mod say to each other.
 
 ---
 
