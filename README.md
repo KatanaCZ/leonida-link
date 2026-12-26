@@ -60,7 +60,7 @@ Jeu lancé, ouvre [Leonida Tracker](https://trackleonida.pages.dev) et clique su
 
 ## Confidentialité
 
-| | |
+| Garantie | En pratique |
 |---|---|
 | **Lecture seule** | Le mod ne modifie jamais ta sauvegarde et n’appelle aucune fonction du jeu. |
 | **Sur ton ordinateur** | Il écoute sur `127.0.0.1`, port `47621`. Aucun autre appareil ne peut le joindre. |

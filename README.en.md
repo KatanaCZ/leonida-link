@@ -27,7 +27,7 @@
 
 <br>
 
-<p align="center"><img src="docs/flow-en.webp" alt="The game saves, Leonida Link reads the save, your page is up to date" width="100%"></p>
+<p align="center"><img src="docs/flow-en.webp" alt="The game saves, Leonida Link reads the save, your page updates" width="100%"></p>
 
 Leonida Link follows the **saves**: an item you pick up shows after the game's next save, automatic or manual.
 
@@ -60,7 +60,7 @@ With the game running, open [Leonida Tracker](https://trackleonida.pages.dev) an
 
 ## Privacy
 
-| | |
+| Guarantee | In practice |
 |---|---|
 | **Read only** | The mod never changes your save and calls no function of the game. |
 | **On your computer** | It listens on `127.0.0.1`, port `47621`. No other device can reach it. |
