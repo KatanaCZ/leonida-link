@@ -55,12 +55,12 @@ pub struct Host {
     ctx: usize,
     log: Option<extern "C" fn(usize, u8, Utf8)>,
     toast: Option<extern "C" fn(usize, Utf8, u32)>,
-    actions: [usize; 5],
+    actions: [usize; 2],
     config_ctx: usize,
     register_bool: Option<extern "C" fn(usize, Utf8, Utf8, Utf8, bool, extern "C" fn(usize, u32, bool), usize) -> u32>,
     config: [usize; 4], // from `register_int` to `register_button`
     get_bool: Option<extern "C" fn(usize, u32) -> bool>,
-    unused: [usize; 66], // from `set_bool` to `world`
+    unused: [usize; 69], // from `set_bool` to `world`
     mod_dir: Utf8,
     unused2: [usize; 60], // from `actions_ext` to `screens`
     programs_ctx: usize,
@@ -95,8 +95,8 @@ pub struct Callbacks {
 }
 
 const _: () = {
-    assert!(std::mem::offset_of!(Host, config_ctx) == 120);
-    assert!(std::mem::offset_of!(Host, get_bool) == 168);
+    assert!(std::mem::offset_of!(Host, config_ctx) == 96);
+    assert!(std::mem::offset_of!(Host, get_bool) == 144);
     assert!(std::mem::offset_of!(Host, mod_dir) == 704);
     assert!(std::mem::offset_of!(Host, programs_ctx) == 1200);
     assert!(std::mem::size_of::<Host>() == 1216);
