@@ -1,74 +1,132 @@
-# Leonida Link
+<p align="center">
+  <a href="https://trackleonida.pages.dev"><img src="docs/banner.webp" alt="Leonida Link" width="100%"></a>
+</p>
 
-**Français** · [English](#english)
+<h3 align="center">Joue. Ta progression suit.</h3>
 
-Relie GTA VI à [Leonida Tracker](https://trackleonida.pages.dev) : quand le jeu sauvegarde, ta progression se met à jour
-toute seule dans ton navigateur.
+<p align="center">
+  Le mod qui relie GTA VI à <a href="https://trackleonida.pages.dev"><b>Leonida Tracker</b></a>.<br>
+  Quand le jeu sauvegarde, tes missions, tes objets et ta carte se mettent à jour tout seuls.
+</p>
 
-- Le mod **lit** la sauvegarde du mode Histoire. Il ne la modifie jamais et n'appelle aucune fonction du jeu.
-- Il répond seulement à Leonida Tracker, sur ton ordinateur (`127.0.0.1`, port 47621). Rien ne part sur Internet.
-- Il suit les sauvegardes : un objet ramassé apparaît après la sauvegarde automatique ou manuelle suivante.
+<p align="center">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/Version-1.0.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
+  <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
+  <img alt="Linux Proton · Wine · PengVIn" src="https://img.shields.io/badge/Linux-Proton_·_Wine_·_PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
+  <a href="LICENSE"><img alt="Licence GPL 3.0" src="https://img.shields.io/badge/Licence-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
+</p>
+
+<p align="center"><b>Français</b> · <a href="README.en.md">English</a></p>
+
+<p align="center">
+  <a href="#installer">Installer</a> ·
+  <a href="#confidentialité">Confidentialité</a> ·
+  <a href="#dépannage">Dépannage</a> ·
+  <a href="#crédits">Crédits</a>
+</p>
+
+<br>
+
+<p align="center"><img src="docs/flow-fr.webp" alt="Le jeu sauvegarde, Leonida Link lit la sauvegarde, ta page est à jour" width="100%"></p>
+
+Leonida Link suit les **sauvegardes** : un objet ramassé apparaît après la sauvegarde suivante du jeu, automatique ou manuelle.
 
 ## Installer
 
-**Windows, ou Linux avec Proton ou Wine.** Il faut [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest).
-Jeu fermé, copie `LeonidaLink.asi` dans le dossier qui contient `ViceHook.dll`, puis lance le jeu. `ViceHook.log` doit
-contenir `Leonida Link 1.0.0: ready on 127.0.0.1:47621`.
+<img align="right" width="380" src="docs/guide-fr.webp" alt="Le guide d’installation sur Leonida Tracker">
 
-**Linux avec PengVIn.** Copie le dossier `leonida-link` dans le dossier des mods de PengVIn, puis active Leonida Link dans
-l'onglet **Mods** du lanceur. Il faut une version de PengVIn qui prend en charge les mods ABI 1.4.
+Le site te guide aussi pas à pas : **Ma sauvegarde**, puis **Mise à jour automatique**.
 
-Ensuite, sur Leonida Tracker : **Ma sauvegarde**, **Mise à jour automatique**, **Connecter le jeu**.
+### Windows, ou Linux avec Proton ou Wine
 
-**Sauvegarde introuvable ?** Crée un fichier `leonida-link.txt` à côté du mod, avec le chemin de ton dossier `saves` sur la
-première ligne, puis relance le jeu.
+1. Installe [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest), si tu ne l’as pas déjà.
+2. Télécharge [leonida-link-vicehook-1.0.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.0.0.zip).
+3. Ferme le jeu et copie `LeonidaLink.asi` à côté de `ViceHook.dll`, dans le dossier `mods`.
+4. Lance le jeu.
 
-**Désinstaller** : supprime `LeonidaLink.asi`, ou le dossier `leonida-link`.
+### Linux avec PengVIn
 
-## English
+1. Télécharge [leonida-link-pengvin-1.0.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.0.0.zip).
+2. Ferme le jeu et copie le dossier `leonida-link` dans le dossier des mods de PengVIn.
+3. Active Leonida Link dans l’onglet **Mods** du lanceur, puis lance le jeu.
 
-Links GTA VI to [Leonida Tracker](https://trackleonida.pages.dev): when the game saves, your progress updates by itself in
-your browser.
+Il faut une version de PengVIn compatible avec les mods ABI 1.4.
 
-- The mod **reads** the Story Mode save. It never changes it, and calls no function of the game.
-- It only answers Leonida Tracker, on your computer (`127.0.0.1`, port 47621). Nothing goes to the Internet.
-- It follows the saves: an item you pick up shows after the next autosave or manual save.
+### Connecter le jeu
 
-### Install
+Jeu lancé, ouvre [Leonida Tracker](https://trackleonida.pages.dev) et clique sur **Connecter le jeu**. Si ton navigateur demande l’accès à ton appareil ou au réseau local, accepte. C’est à faire une seule fois.
 
-**Windows, or Linux with Proton or Wine.** You need [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest).
-With the game closed, copy `LeonidaLink.asi` to the folder that holds `ViceHook.dll`, then start the game. `ViceHook.log`
-should say `Leonida Link 1.0.0: ready on 127.0.0.1:47621`.
+<br clear="right">
 
-**Linux with PengVIn.** Copy the `leonida-link` folder to PengVIn's mods folder, then turn on Leonida Link in the
-launcher's **Mods** tab. It needs a PengVIn that supports ABI 1.4 mods.
+## Confidentialité
 
-Then, on Leonida Tracker: **My save**, **Automatic updates**, **Connect the game**.
+| | |
+|---|---|
+| **Lecture seule** | Le mod ne modifie jamais ta sauvegarde et n’appelle aucune fonction du jeu. |
+| **Sur ton ordinateur** | Il écoute sur `127.0.0.1`, port `47621`. Aucun autre appareil ne peut le joindre. |
+| **Un seul site** | Il ne donne la sauvegarde qu’à Leonida Tracker. Les autres sites sont refusés. |
+| **Code ouvert** | Chaque téléchargement contient le code source complet. |
 
-**Save not found?** Create a file named `leonida-link.txt` beside the mod, with the path of your `saves` folder on its
-first line, then restart the game.
+## Dépannage
 
-**Uninstall**: delete `LeonidaLink.asi`, or the `leonida-link` folder.
+<details>
+<summary><b>Le jeu ne répond pas</b></summary>
+<br>
 
-## Credits
+Cherche cette ligne dans `ViceHook.log` (dossier `mods`), ou dans le journal de PengVIn :
 
-By KatanaCZ. Thanks to:
+```text
+Leonida Link 1.0.0: ready on 127.0.0.1:47621
+```
 
-- [Leonida-Map-Tracker](https://github.com/dimouch-design/Leonida-Map-Tracker) by Dimouch-Mod (MIT). It showed how one mod
-  can run under both ViceHook and PengVIn. It also puts the collectibles on the game's own map.
-- [LootGoblin Tracker](https://github.com/Matotoru/LootGoblinTracker) by Matotoru. The idea of a tracker that follows the
-  save while you play. None of its code is used.
-- [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich (MIT), which loads the plugin.
-- PengVIn. `sdk/pengvin_mod.h` is its mod interface, under GPL-3.0-or-later.
+- **La ligne manque** : le mod n’est pas dans le bon dossier.
+- **La ligne est là** : un bloqueur de publicités, Brave ou une permission refusée bloque la connexion. Safari ne la permet pas.
 
-Not affiliated with Rockstar Games or Take-Two Interactive.
+</details>
 
-## Build
+<details>
+<summary><b>Sauvegarde introuvable</b></summary>
+<br>
 
-Rust, no other dependency. `cargo build --release` makes `leonida_link.dll` (rename it to `LeonidaLink.asi`) or
-`libleonida_link.so` and `leonida-link-server`. `cargo test` runs the tests, `tests/pengvin.sh` and `tests/wine.sh` the
-Linux ones. `src/server.rs` describes what the page and the mod say to each other.
+Crée un fichier `leonida-link.txt` à côté du mod. Écris le chemin de ton dossier `saves` sur la première ligne, puis relance le jeu.
 
-## License
+</details>
 
-GPL-3.0-or-later, see `LICENSE`. The source comes with each download.
+<details>
+<summary><b>Désinstaller</b></summary>
+<br>
+
+Jeu fermé, supprime `LeonidaLink.asi`, ou le dossier `leonida-link` sous PengVIn.
+
+</details>
+
+## Crédits
+
+Conçu et développé par **KatanaCZ**, grâce au travail de :
+
+| Projet | Auteur | Apport |
+|---|---|---|
+| [Leonida-Map-Tracker](https://github.com/dimouch-design/Leonida-Map-Tracker) (MIT) | Dimouch-Mod | Le modèle d’un mod qui marche avec ViceHook et PengVIn. Il affiche aussi les collectibles sur la carte du jeu. |
+| [LootGoblin Tracker](https://github.com/Matotoru/LootGoblinTracker) | Matotoru | L’idée d’un tracker qui suit la sauvegarde en jeu. Aucun code repris. |
+| [ViceHook](https://github.com/0x000NULL/vicehook) (MIT) | Ethan Aldrich | Le chargement du mod dans le jeu. |
+| PengVIn (GPL 3.0) | PengVIn | L’interface des mods natifs sous Linux, `sdk/pengvin_mod.h`. |
+
+## Compiler
+
+Rust suffit, sans autre dépendance.
+
+```sh
+cargo build --release
+cargo test
+```
+
+| Système | Fichiers produits |
+|---|---|
+| Windows, Proton, Wine | `leonida_link.dll`, à renommer en `LeonidaLink.asi` |
+| PengVIn | `libleonida_link.so`, `leonida-link-server` |
+
+`tests/pengvin.sh` et `tests/wine.sh` testent les versions Linux. `src/server.rs` décrit les échanges entre la page et le mod.
+
+---
+
+<p align="center"><sub>Projet de fan sous licence GPL 3.0 ou ultérieure, non affilié à Rockstar Games ni à Take-Two Interactive.</sub></p>

@@ -8,7 +8,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: cargo build --release --locked
       - run: cargo test --locked
       - run: Copy-Item target/release/leonida_link.dll LeonidaLink.asi
@@ -20,7 +20,7 @@ jobs:
   linux:
     runs-on: ubuntu-22.04 # its C library is old enough for SteamOS and the current distributions
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: rustup target add x86_64-unknown-linux-musl
       - run: cargo build --release --locked --lib
       # Static: it runs on every distribution
@@ -29,7 +29,7 @@ jobs:
       - name: Lay out the mod folder
         run: |
           mkdir -p dist/leonida-link
-          cp mod.toml LICENSE README.md target/release/libleonida_link.so target/x86_64-unknown-linux-musl/release/leonida-link-server dist/leonida-link/
+          cp mod.toml LICENSE INSTALL.txt target/release/libleonida_link.so target/x86_64-unknown-linux-musl/release/leonida-link-server dist/leonida-link/
       - name: Check the C library it needs
         run: |
           newest=$(objdump -T dist/leonida-link/libleonida_link.so | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
@@ -47,7 +47,7 @@ jobs:
     needs: windows
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { name: windows }
       - run: sudo apt-get update -q && sudo apt-get install -yq wine64 wine mingw-w64

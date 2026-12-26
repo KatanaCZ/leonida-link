@@ -1,0 +1,45 @@
+LEONIDA LINK 1.0.0
+https://trackleonida.pages.dev
+
+FRANCAIS
+
+Windows, ou Linux avec Proton ou Wine (il faut ViceHook : https://github.com/0x000NULL/vicehook/releases/latest)
+  1. Ferme le jeu.
+  2. Copie LeonidaLink.asi dans le dossier mods, à côté de ViceHook.dll.
+  3. Lance le jeu.
+
+Linux avec PengVIn (mods ABI 1.4)
+  1. Ferme le jeu.
+  2. Copie le dossier leonida-link dans le dossier des mods de PengVIn.
+  3. Active Leonida Link dans l'onglet Mods du lanceur, puis lance le jeu.
+
+Ensuite, sur Leonida Tracker : Ma sauvegarde, Mise à jour automatique, Connecter le jeu.
+
+Sauvegarde introuvable ? Crée un fichier leonida-link.txt à côté du mod, avec le chemin
+de ton dossier saves sur la première ligne, puis relance le jeu.
+
+
+ENGLISH
+
+Windows, or Linux with Proton or Wine (you need ViceHook: https://github.com/0x000NULL/vicehook/releases/latest)
+  1. Close the game.
+  2. Copy LeonidaLink.asi to the mods folder, next to ViceHook.dll.
+  3. Start the game.
+
+Linux with PengVIn (ABI 1.4 mods)
+  1. Close the game.
+  2. Copy the leonida-link folder to PengVIn's mods folder.
+  3. Turn on Leonida Link in the launcher's Mods tab, then start the game.
+
+Then, on Leonida Tracker: My save, Automatic updates, Connect the game.
+
+Save not found? Create a file named leonida-link.txt next to the mod, with the path of
+your saves folder on the first line, then restart the game.
+
+
+CREDITS
+
+KatanaCZ. Thanks to Dimouch-Mod (Leonida-Map-Tracker), Matotoru (LootGoblin Tracker),
+Ethan Aldrich (ViceHook) and PengVIn.
+GPL-3.0-or-later: see LICENSE.txt, and the source folder for the code.
+Not affiliated with Rockstar Games or Take-Two Interactive.
