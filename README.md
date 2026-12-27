@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="#in-the-game">In the game</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
   <a href="#credits">Credits</a>
@@ -27,7 +28,7 @@
 
 <br>
 
-<p align="center"><img src="docs/flow-en.webp" alt="The game saves, Leonida Link reads the save, your page updates" width="100%"></p>
+<p align="center"><img src="docs/flow-en.webp" alt="You play, Leonida Link reads your progress, your page updates" width="100%"></p>
 
 - **Items you pick up** (cards, watches, meteorites, street art and more) show within seconds. No need to save.
 - **Everything else** (missions, stunts, hoops, races) shows after the game's next save, automatic or manual. The game saves by itself every minute or so.
@@ -64,40 +65,44 @@ With the game running, open [Leonida Tracker](https://trackleonida.pages.dev) an
 
 ## In the game
 
-<img align="right" width="380" src="docs/ingame-en.webp" alt="The Leonida Link menu and its notification in the game">
+`F8` opens the menu, with the keyboard or a pad. It is the same on Windows and Linux.
 
-When Leonida Tracker shows a new item, a notification says so in the game. It comes within seconds of picking the item up, while the page is open and connected.
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/map-en.webp" alt="Markers tab: a switch for each category, for the pause map and for the minimap" width="100%"><br><b>Markers</b><br>Choose what each map of the game shows.</td>
+    <td width="50%" valign="top"><img src="docs/details-en.webp" alt="Details of the stunts: time trials are hidden, the rest is shown" width="100%"><br><b>Details</b><br>Go further, item by item: stunts without time trials, for example.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/ingame-en.webp" alt="Notifications tab, with a notification under the menu" width="100%"><br><b>Notifications</b><br>On or off, how long, where and how big.</td>
+    <td width="50%" valign="top"><img src="docs/display-en.webp" alt="Display tab: position, size, background and animations of the menu" width="100%"><br><b>Display</b><br>Put the menu where you want, at the size you want.</td>
+  </tr>
+</table>
 
-`F8` opens the menu, on Windows and on Linux. It works with the arrows and Enter, or with a pad, and is the same on both systems:
+The **General** tab has the language, a link to Leonida Tracker, and a reset.
 
-- **Markers**: what the maps of the game show.
-- **Notifications**: on or off, how long, where and how big.
-- **Display**: where the menu is, its size, its background and its animations. On **Menu position**, press Enter to move it anywhere with the arrows.
-- **General**: the language, a link to Leonida Tracker, and a reset.
-
-To change the menu's key:
-
-- **Windows**: edit the `menu_key` line of `leonida-link.ini`, next to the mod, then restart the game.
-- **Linux**: go to the game's settings, **PengVIn** then **Mods**. You can also turn the notifications off there.
-
-<br clear="right">
-
-## Markers on the game's maps
-
-<img align="right" width="380" src="docs/map-en.webp" alt="The page of the menu that sets the markers on the maps">
+### Markers on the maps
 
 The game's own maps can show what you have left to find or do: cards, magazines, treasures, meteorites, stunts, labs and more. No missions and no random encounters.
 
-Press `F8` and open the **Markers** tab. You decide for each kind and each map, or open **Details** to choose one by one, such as stunt jumps without time trials:
-
 - **Pause menu map**: every place left, all over Leonida.
-- **Minimap**: only the places nearest to you, from none to 250, with a maximum distance if you want one.
+- **Minimap**: only the places nearest to you, up to 250, with a maximum distance if you want one.
 
 The markers are off until you turn them on. The list comes from Leonida Tracker, so connect the page once. A marker goes away when the page shows the item as found.
 
 On Windows, the markers need ViceHook 0.16.0 or newer.
 
-<br clear="right">
+### Notifications
+
+When Leonida Tracker shows a new item, a notification says so in the game. It comes within seconds of picking the item up, while the page is open and connected.
+
+### Move the menu or the notifications
+
+On a **Position** line, the left and right arrows go from corner to corner. Press Enter to move it anywhere with the arrows, then Enter again to keep it there.
+
+### Change the menu's key
+
+- **Windows**: edit the `menu_key` line of `leonida-link.ini`, next to the mod, then restart the game.
+- **Linux**: go to the game's settings, **PengVIn** then **Mods**. You can also turn the notifications off there.
 
 ## Privacy
 

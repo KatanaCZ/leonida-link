@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#installer">Installer</a> ·
+  <a href="#dans-le-jeu">Dans le jeu</a> ·
   <a href="#confidentialité">Confidentialité</a> ·
   <a href="#dépannage">Dépannage</a> ·
   <a href="#crédits">Crédits</a>
@@ -27,7 +28,7 @@
 
 <br>
 
-<p align="center"><img src="docs/flow-fr.webp" alt="Le jeu sauvegarde, Leonida Link lit la sauvegarde, ta page est à jour" width="100%"></p>
+<p align="center"><img src="docs/flow-fr.webp" alt="Tu joues, Leonida Link lit ta progression, ta page est à jour" width="100%"></p>
 
 - **Les objets que tu ramasses** (cartes, montres, météorites, street art et autres) s’affichent en quelques secondes. Pas besoin de sauvegarder.
 - **Tout le reste** (missions, cascades, paniers de basket, courses) s’affiche après la sauvegarde suivante du jeu, automatique ou manuelle. Le jeu sauvegarde tout seul environ chaque minute.
@@ -64,40 +65,44 @@ Jeu lancé, ouvre [Leonida Tracker](https://trackleonida.pages.dev) et clique su
 
 ## Dans le jeu
 
-<img align="right" width="380" src="docs/ingame-fr.webp" alt="Le menu de Leonida Link et sa notification dans le jeu">
+`F8` ouvre le menu, au clavier ou à la manette. Il est identique sous Windows et sous Linux.
 
-Quand Leonida Tracker affiche un nouvel objet, une notification te le dit dans le jeu. Elle arrive quelques secondes après le ramassage, si la page est ouverte et connectée.
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/map-fr.webp" alt="Onglet Repères : un interrupteur par catégorie, pour la carte du menu et pour la mini-carte" width="100%"><br><b>Repères</b><br>Choisis ce que montre chaque carte du jeu.</td>
+    <td width="50%" valign="top"><img src="docs/details-fr.webp" alt="Détail des cascades : les contre-la-montre sont cachés, le reste est affiché" width="100%"><br><b>Détail</b><br>Va plus loin, objet par objet : les cascades sans les contre-la-montre, par exemple.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/ingame-fr.webp" alt="Onglet Notifications, avec une notification sous le menu" width="100%"><br><b>Notifications</b><br>Actives ou non, leur durée, leur position et leur taille.</td>
+    <td width="50%" valign="top"><img src="docs/display-fr.webp" alt="Onglet Affichage : position, taille, fond et animations du menu" width="100%"><br><b>Affichage</b><br>Mets le menu où tu veux, à la taille que tu veux.</td>
+  </tr>
+</table>
 
-`F8` ouvre le menu, sous Windows comme sous Linux. Il se contrôle avec les flèches et Entrée, ou à la manette, et il est identique sur les deux systèmes :
+L’onglet **Général** contient la langue, un lien vers Leonida Tracker et une réinitialisation.
 
-- **Repères** : ce que montrent les cartes du jeu.
-- **Notifications** : actives ou non, leur durée, leur position et leur taille.
-- **Affichage** : la position du menu, sa taille, son fond et ses animations. Sur **Position du menu**, appuie sur Entrée pour le déplacer où tu veux avec les flèches.
-- **Général** : la langue, un lien vers Leonida Tracker et une réinitialisation.
-
-Pour changer la touche du menu :
-
-- **Windows** : modifie la ligne `menu_key` de `leonida-link.ini`, à côté du mod, puis relance le jeu.
-- **Linux** : va dans les paramètres du jeu, **PengVIn** puis **Mods**. Les notifications s’y coupent aussi.
-
-<br clear="right">
-
-## Les repères sur les cartes du jeu
-
-<img align="right" width="380" src="docs/map-fr.webp" alt="La page du menu qui règle les repères sur les cartes">
+### Les repères sur les cartes
 
 Les cartes du jeu peuvent montrer ce qu’il te reste à trouver ou à faire : cartes, magazines, trésors, météorites, cascades, labos et plus. Ni missions, ni rencontres aléatoires.
 
-Appuie sur `F8` et ouvre l’onglet **Repères**. Tu décides pour chaque type et chaque carte, ou tu ouvres **Détail** pour choisir un par un, par exemple les sauts de cascade sans les contre-la-montre :
-
 - **Carte du menu** : tous les lieux restants, partout en Leonida.
-- **Mini-carte** : seulement les lieux les plus proches de toi, d’aucun à 250, avec une distance maximale si tu veux.
+- **Mini-carte** : seulement les lieux les plus proches de toi, jusqu’à 250, avec une distance maximale si tu veux.
 
 Les repères sont désactivés au départ. La liste vient de Leonida Tracker : connecte la page une fois. Un repère disparaît quand la page affiche l’objet comme trouvé.
 
 Sous Windows, les repères demandent ViceHook 0.16.0 ou plus récent.
 
-<br clear="right">
+### Les notifications
+
+Quand Leonida Tracker affiche un nouvel objet, une notification te le dit dans le jeu. Elle arrive quelques secondes après le ramassage, si la page est ouverte et connectée.
+
+### Déplacer le menu ou les notifications
+
+Sur une ligne **Position**, les flèches gauche et droite passent d’un coin à l’autre. Appuie sur Entrée pour le déplacer où tu veux avec les flèches, puis encore sur Entrée pour le garder là.
+
+### Changer la touche du menu
+
+- **Windows** : modifie la ligne `menu_key` de `leonida-link.ini`, à côté du mod, puis relance le jeu.
+- **Linux** : va dans les paramètres du jeu, **PengVIn** puis **Mods**. Les notifications s’y coupent aussi.
 
 ## Confidentialité
 
