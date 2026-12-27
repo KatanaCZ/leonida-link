@@ -138,6 +138,8 @@ pub unsafe extern "C" fn memRead(at: *const c_void, out: *mut c_void, size: usiz
 static MAP: Mutex<(i32, Vec<Marker>)> = Mutex::new((0, Vec::new()));
 static LABELS: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
 static PLAYER: Mutex<Option<(f32, f32)>> = Mutex::new(None);
+/// The items the player has.
+static HAS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 static NATIVE: Mutex<(u64, Vec<u64>, [u64; 16])> = Mutex::new((0, Vec::new(), [0; 16]));
 
 fn on_marker(id: i32, change: impl FnOnce(&mut Marker)) -> i32 {
@@ -145,7 +147,7 @@ fn on_marker(id: i32, change: impl FnOnce(&mut Marker)) -> i32 {
 }
 #[no_mangle]
 pub extern "C" fn nativeExists(id: u64) -> i32 {
-    matches!(id, 0x6471F11FF69D8A77 | 0x6C660BB25792A0F9 | 0x40E921D099D2C9B5) as i32
+    matches!(id, 0x6471F11FF69D8A77 | 0x6C660BB25792A0F9 | 0x40E921D099D2C9B5 | 0xB2C37E9607C2C225) as i32
 }
 #[no_mangle]
 pub extern "C" fn nativeInit(id: u64) {
@@ -163,6 +165,11 @@ pub extern "C" fn nativeCall() -> *mut u64 {
     if n.0 == 0x40E921D099D2C9B5 {
         let (id, modifier) = (n.1[0] as i32, n.1[1] as u32);
         n.2[0] = on_marker(id, |m| m.modifiers.push(modifier)) as u64;
+        return n.2.as_mut_ptr();
+    }
+    if n.0 == 0xB2C37E9607C2C225 {
+        assert_eq!(n.1.len(), 1);
+        n.2[0] = HAS.lock().unwrap().contains(&(n.1[0] as u32)) as u64;
         return n.2.as_mut_ptr();
     }
     if let Some((x, y)) = *PLAYER.lock().unwrap() {
@@ -235,6 +242,15 @@ static STILL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 #[no_mangle]
 pub extern "C" fn testStill(still: i32) {
     STILL.store(still != 0, std::sync::atomic::Ordering::SeqCst);
+}
+/// The player has this item, or not any more.
+#[no_mangle]
+pub extern "C" fn testItem(item: u32, has: i32) {
+    let mut all = HAS.lock().unwrap();
+    all.retain(|i| *i != item);
+    if has != 0 {
+        all.push(item);
+    }
 }
 /// How many times the game had no room for a marker.
 #[no_mangle]

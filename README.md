@@ -6,11 +6,11 @@
 
 <p align="center">
   The mod that links GTA VI to <a href="https://trackleonida.pages.dev"><b>Leonida Tracker</b></a>.<br>
-  When the game saves, your missions, items and map update by themselves.
+  Your items, missions and map update by themselves while you play.
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.0" src="https://img.shields.io/badge/Version-1.2.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
+  <img alt="Version 1.3.0" src="https://img.shields.io/badge/Version-1.3.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
   <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="License GPL 3.0" src="https://img.shields.io/badge/License-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
@@ -29,7 +29,8 @@
 
 <p align="center"><img src="docs/flow-en.webp" alt="The game saves, Leonida Link reads the save, your page updates" width="100%"></p>
 
-Leonida Link follows the **saves**: an item you pick up shows after the game's next save, automatic or manual.
+- **Items you pick up** (cards, watches, meteorites, street art and more) show within seconds. No need to save.
+- **Everything else** (missions, stunts, hoops, races) shows after the game's next save, automatic or manual. The game saves by itself every minute or so.
 
 ## Install
 
@@ -40,15 +41,18 @@ The site also guides you step by step: click **Connect the game**, at the top of
 ### Windows
 
 1. Install [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) if you don't have it yet.
-2. Download [leonida-link-vicehook-1.2.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.2.0.zip).
+2. Download [leonida-link-vicehook-1.3.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.3.0.zip).
 3. Close the game and copy `LeonidaLink.asi` next to `ViceHook.dll`, in the `mods` folder.
 4. Start the game.
 
 ### Linux with PengVIn
 
-1. Download [leonida-link-pengvin-1.2.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.2.0.zip).
-2. Close the game and copy the `leonida-link` folder to PengVIn's mods folder.
-3. Turn on Leonida Link in the launcher's **Mods** tab, then start the game.
+1. Download [leonida-link-pengvin-1.3.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.3.0.zip).
+2. Close the game and extract the ZIP.
+3. In the PengVIn launcher, open the **Mods** tab and click **Open folder**. Copy the whole `leonida-link` folder into the folder that opens (`~/.local/share/PengVIn/mods` by default).
+4. In the **Mods** tab, turn on Leonida Link, then start the game. If it isn't in the list, switch to another tab and come back.
+
+Don't use **Add mod**: it only takes a single `.so` file, and the mod needs its whole folder.
 
 You need a PengVIn that supports ABI 1.4 mods.
 
@@ -62,12 +66,14 @@ With the game running, open [Leonida Tracker](https://trackleonida.pages.dev) an
 
 <img align="right" width="380" src="docs/ingame-en.webp" alt="The Leonida Link menu and its notification in the game">
 
-When Leonida Tracker shows a new item, a notification says so in the game. It comes after the game's save, while the page is open and connected.
+When Leonida Tracker shows a new item, a notification says so in the game. It comes within seconds of picking the item up, while the page is open and connected.
 
-- **Windows**: `F8` opens the menu. It shows if the page is connected, turns the notifications on or off, sets the markers on the maps, and changes the language. It works with the arrows and Enter, or with a pad.
-- **Linux**: the switch for the notifications is in the mod's settings, in PengVIn.
+`F8` opens the menu, on Windows and on Linux. It shows if the page is connected, turns the notifications on or off, sets the markers on the maps, and changes the language. It works with the arrows and Enter, or with a pad.
 
-To change the key, edit the `menu_key` line of `leonida-link.ini`, next to the mod, then restart the game.
+To change the menu's key:
+
+- **Windows**: edit the `menu_key` line of `leonida-link.ini`, next to the mod, then restart the game.
+- **Linux**: go to the game's settings, **PengVIn** then **Mods**. You can also turn the notifications off there.
 
 <br clear="right">
 
@@ -75,16 +81,16 @@ To change the key, edit the `menu_key` line of `leonida-link.ini`, next to the m
 
 <img align="right" width="380" src="docs/map-en.webp" alt="The page of the menu that sets the markers on the maps">
 
-On Windows, the game's own maps can show what you have left to find or do: cards, magazines, treasures, meteorites, stunts, labs and more. No missions and no random encounters.
+The game's own maps can show what you have left to find or do: cards, magazines, treasures, meteorites, stunts, labs and more. No missions and no random encounters.
 
 Press `F8`, then choose **Markers on the maps**. You decide for each kind and each map:
 
 - **Pause menu map**: every place left, all over Leonida.
 - **Minimap**: only the places nearest to you, from none to 250.
 
-The markers are off until you turn them on. The list comes from Leonida Tracker, so connect the page once. A marker goes away when the game saves and the page shows the item as found.
+The markers are off until you turn them on. The list comes from Leonida Tracker, so connect the page once. A marker goes away when the page shows the item as found.
 
-The markers need ViceHook 0.16.0 or newer. The mod for PengVIn doesn't have them.
+On Windows, the markers need ViceHook 0.16.0 or newer.
 
 <br clear="right">
 
@@ -92,7 +98,7 @@ The markers need ViceHook 0.16.0 or newer. The mod for PengVIn doesn't have them
 
 | Guarantee | In practice |
 |---|---|
-| **Read only** | The mod never changes your save. It only writes its own files: `leonida-link.ini` (settings) and `leonida-places.txt` (what is left to find). It calls functions of the game only for the markers on the maps, and only while you have them switched on. |
+| **Read only** | The mod never changes your save. It only writes its own files: `leonida-link.ini` (settings), `leonida-places.txt` (what is left to find) and `leonida-watch.txt` (the items to follow). While a page is connected, it asks the game which items you have found. It changes something in the game only to put the markers on the maps, and only while you have them switched on. |
 | **On your computer** | It listens on `127.0.0.1`, port `47621`. No other device can reach it. |
 | **One site only** | It gives the save to Leonida Tracker only. Other sites are refused. |
 | **Open code** | Each download holds the full source code. |
@@ -113,13 +119,13 @@ Markers of the minimap disappear for a moment when you press Escape or `M`: the 
 <summary><b>The game isn’t answering</b></summary>
 <br>
 
-Look for this line in `ViceHook.log` (`mods` folder), or in PengVIn's log:
+Look for this line in the log, which is in the mods folder: `ViceHook.log` on Windows, `.pengvin/logs/leonida-link.log` on PengVIn (the `.pengvin` folder is hidden).
 
 ```text
-Leonida Link 1.2.0: ready on 127.0.0.1:47621
+Leonida Link 1.3.0: ready on 127.0.0.1:47621
 ```
 
-- **The line is missing**: the mod isn't in the right folder.
+- **The line is missing**: the mod isn't in the right folder, or isn't turned on in PengVIn.
 - **The line is there**: an ad blocker, Brave or a refused permission is blocking the connection. Safari doesn't allow it.
 - **Zen or Firefox**: the browser waits for your answer near the address bar. Tick the option to remember your choice, then accept.
 
@@ -129,7 +135,8 @@ Leonida Link 1.2.0: ready on 127.0.0.1:47621
 <summary><b>No menu in the game</b></summary>
 <br>
 
-The menu needs ViceHook 0.16.0 or newer. If another mod uses `F8`, choose another key in `leonida-link.ini`.
+- **Windows**: the menu needs ViceHook 0.16.0 or newer. If another mod uses `F8`, choose another key in `leonida-link.ini`.
+- **Linux**: the menu needs Leonida Link 1.3.0 or newer. If another mod uses `F8`, choose another key in the game's settings, **PengVIn** then **Mods**.
 
 </details>
 
@@ -155,13 +162,14 @@ Designed and built by **KatanaCZ**, thanks to the work of:
 
 | Project | Author | What it brought |
 |---|---|---|
-| [Leonida-Map-Tracker](https://github.com/dimouch-design/Leonida-Map-Tracker) (MIT) | Dimouch-Mod | The model of a mod that works with both ViceHook and PengVIn, and the style of the markers on the game's map. |
+| [Leonida-Map-Tracker](https://github.com/dimouch-design/Leonida-Map-Tracker) (MIT) | Dimouch-Mod | The model of a mod that works with both ViceHook and PengVIn, the style of the markers on the game's map, and how to ask the game which items are found. |
 | [hidden-map-blips](https://github.com/wuruoye/GTA6-Mods) (MIT) | wuruoye | The setting that keeps the markers visible when the map is zoomed out. |
 | [XEL](https://github.com/xel-framework/xel) (LGPL 3.0) | xel-framework | The list of the game's map icons, to choose those that match the site's. |
 | [VISE](https://github.com/letilav0/VISE) (MIT) | letilav0 | Where the game counts its markers, so the mod always leaves room for the game's own. |
 | [LootGoblin Tracker](https://github.com/Matotoru/LootGoblinTracker) | Matotoru | The idea of a tracker that follows the save during play. None of its code is used. |
-| [ViceHook](https://github.com/0x000NULL/vicehook) (MIT) | Ethan Aldrich | Loading the mod in the game. |
+| [ViceHook](https://github.com/0x000NULL/vicehook) (MIT) | Ethan Aldrich | Loading the mod in the game, and how to place the markers, reused on Linux. |
 | PengVIn (GPL 3.0) | PengVIn | The interface for native mods on Linux, `sdk/pengvin_mod.h`. |
+| [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL 1.1) | Omnibus-Type | The letters of the menu on Linux. Its license is in `assets/ARCHIVO-LICENSE.txt`. |
 
 ## Build
 

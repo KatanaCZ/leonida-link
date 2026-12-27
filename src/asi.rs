@@ -1,11 +1,11 @@
 //! The .asi plugin: Windows, and Linux through Proton or Wine. Any ASI loader can load it. ViceHook,
-//! when it is there, gives the log, draws the menu (`ingame`) and puts the markers on the map (`markers`).
+//! when it is there, gives the log, draws the menu (`ingame`) and puts the markers on the map (`markers`): see `vicehook`.
 
 use std::ffi::{c_char, c_void, CString, OsString};
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 
-use crate::{ingame, server};
+use crate::{ingame, server, vicehook};
 
 const PROCESS_ATTACH: u32 = 1;
 const PIN: u32 = 0x1;
@@ -21,7 +21,7 @@ extern "system" {
 
 fn say(text: &str) {
     let Ok(line) = CString::new(text) else { return };
-    if !ingame::log(&line) {
+    if !vicehook::log(&line) {
         // SAFETY: the text ends with a zero.
         unsafe { OutputDebugStringA(line.as_ptr()) };
     }
@@ -53,14 +53,14 @@ extern "system" fn DllMain(module: *mut c_void, reason: u32, _reserved: *mut c_v
             let own = folder(module);
             let chosen = own.as_deref().and_then(server::chosen_folder);
             if let Some(own) = own.clone() {
-                match ingame::start(module as *mut c_void, own) {
-                    ingame::Shown::Menu(key) => say(&format!("Leonida Link: {key} opens the menu")),
-                    ingame::Shown::Nothing => say("Leonida Link: no menu in the game, it needs a recent ViceHook"),
+                match vicehook::start(module as *mut c_void, own) {
+                    vicehook::Shown::Menu(key) => say(&format!("Leonida Link: {key} opens the menu")),
+                    vicehook::Shown::Nothing => say("Leonida Link: no menu in the game, it needs a recent ViceHook"),
                 }
             }
             let game = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.to_path_buf()));
             let near = [own, game, std::env::current_dir().ok()].into_iter().flatten().collect();
-            server::run_when_free(server::Config { near, chosen, updated: |found, _| ingame::updated(found), places: ingame::places }, say);
+            server::run_when_free(server::Config { near, chosen, asked: || {}, updated: |found, _| ingame::updated(found), places: vicehook::places, watch: vicehook::watch }, say);
         });
     }
     1

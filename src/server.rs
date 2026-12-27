@@ -3,6 +3,9 @@
 //!   GET /v1/status             200 {"app":"leonida-link","version":"1.0.0"}
 //!   GET /v1/save?since=<key>   200 the save, 204 nothing new since that key, 404 no story save, 503 try again
 //!   GET /v1/updated?key=<key>&found=<n>&lang=<fr|en>   204: the page has read that save and shows n new items
+//!   GET /v1/found?since=<key>  200 {"key":"<16 hex>","found":["<8 hex>"]}: all that was picked up since the game was started,
+//!                              204 when it is still the list of that key after WAIT; at once without a key
+//!   POST /v1/watch             204: the items the page follows (see `finds`), 400 when the text is not a list
 //!   POST /v1/places            204: the places left to find or do (see `places`), 400 when the text is not a list
 //!
 //! A save is: the length of a JSON text (4 bytes, little endian), {"key","version","files":[{"path","size"}]}, then the files one
@@ -15,6 +18,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::finds;
 use crate::places::{self, Place};
 use crate::saves::{self, Answer, Bundle};
 use crate::{PORT, VERSION};
@@ -22,17 +26,25 @@ use crate::{PORT, VERSION};
 const SITE: &str = "trackleonida.pages.dev";
 const MAX_REQUEST: usize = 16 * 1024;
 const MAX_BODY: usize = 256 * 1024;
-const MAX_CLIENTS: usize = 8;
+const MAX_CLIENTS: usize = 16;
+/// A page that has no list yet is not made to wait.
+const NO_KEY: u64 = u64::MAX;
+/// How long a page waits for the next find. Shorter than what it gives a save: a browser opens few connections at once.
+const WAIT: Duration = Duration::from_secs(10);
 
 pub struct Config {
     /// Folders of the game or of the mod: some launchers keep the saves near them.
     pub near: Vec<PathBuf>,
     /// The saves folder the player wrote in leonida-link.txt.
     pub chosen: Option<PathBuf>,
+    /// The page asked for the save.
+    pub asked: fn(),
     /// The page shows this many new items; true when it is in French.
     pub updated: fn(u32, bool),
     /// The page sent the places left; `text` is what it sent, to keep.
     pub places: fn(Vec<Place>, &str),
+    /// The page sent the items it follows, and the text to keep.
+    pub watch: fn(Vec<u32>, &str),
 }
 
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -43,6 +55,11 @@ static TOLD: Mutex<String> = Mutex::new(String::new());
 /// When a page of the tracker last asked for the save.
 pub fn page_seen() -> Option<Instant> {
     *PAGE_SEEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The page asked for the save just now.
+pub fn page_asked() {
+    *PAGE_SEEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
 }
 
 /// Frees the port, for another copy of the mod. It does not wait.
@@ -97,13 +114,23 @@ fn route(target: &str, config: &Config) -> Reply {
     match path {
         "/v1/status" => Reply { status: "200 OK", kind: "application/json", body: format!(r#"{{"app":"leonida-link","version":"{VERSION}"}}"#).into_bytes() },
         "/v1/save" => {
-            *PAGE_SEEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+            page_asked();
+            (config.asked)();
             match saves::read(&saves::roots(&config.near, config.chosen.as_deref()), value("since")) {
                 Ok(Answer::New(bundle)) => Reply { status: "200 OK", kind: "application/octet-stream", body: pack(bundle) },
                 Ok(Answer::Same) => Reply::empty("204 No Content"),
                 Ok(Answer::None) => Reply::empty("404 Not Found"),
                 Err(_) => Reply::empty("503 Service Unavailable"),
             }
+        }
+        "/v1/found" => {
+            page_asked();
+            (config.asked)();
+            let Some((key, found)) = finds::wait(u64::from_str_radix(value("since"), 16).unwrap_or(NO_KEY), WAIT) else {
+                return Reply::empty("204 No Content");
+            };
+            let found: Vec<String> = found.iter().map(|item| format!("\"{item:08x}\"")).collect();
+            Reply { status: "200 OK", kind: "application/json", body: format!(r#"{{"key":"{key:016x}","found":[{}]}}"#, found.join(",")).into_bytes() }
         }
         "/v1/updated" => {
             let key = value("key");
@@ -166,6 +193,13 @@ fn serve(mut stream: TcpStream, config: &Config) -> io::Result<()> {
             "POST" if target == "/v1/places" => match read_body(&mut stream, body, header("content-length")).and_then(|t| Some((places::parse(&t)?, t))) {
                 Some((list, text)) => {
                     (config.places)(list, &text);
+                    Reply::empty("204 No Content")
+                }
+                None => Reply::empty("400 Bad Request"),
+            },
+            "POST" if target == "/v1/watch" => match read_body(&mut stream, body, header("content-length")).and_then(|t| Some((finds::parse(&t)?, t))) {
+                Some((list, text)) => {
+                    (config.watch)(list, &text);
                     Reply::empty("204 No Content")
                 }
                 None => Reply::empty("400 Bad Request"),
