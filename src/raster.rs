@@ -24,9 +24,9 @@ impl Picture {
     }
 }
 
-type Colour = [f32; 3];
+pub type Colour = [f32; 3];
+const PANEL: f32 = 0.97; // how much the menu hides the game
 const DUSK: Colour = [29.0, 19.0, 56.0];
-const NIGHT: Colour = [18.0, 10.0, 38.0];
 const SKY: [(f32, Colour); 3] = [(0.0, [58.0, 26.0, 107.0]), (0.55, [177.0, 63.0, 143.0]), (1.0, [255.0, 127.0, 107.0])];
 const LIGHT: [(f32, Colour); 3] = [(0.0, [255.0, 90.0, 159.0]), (0.55, [255.0, 127.0, 107.0]), (1.0, [255.0, 179.0, 124.0])];
 const SUN: [(f32, Colour); 2] = [(0.0, [255.0, 231.0, 166.0]), (1.0, [255.0, 179.0, 124.0])];
@@ -67,27 +67,46 @@ fn paint(width: f32, height: f32, pixel: impl Fn(f32, f32) -> u32) -> Picture {
     Picture { width, height, pixels }
 }
 
-/// The menu: the sun half set over the water in the header, then the night. `s` is the size of one unit in pixels.
-pub fn menu(w: f32, h: f32, header: f32, s: f32) -> Picture {
-    let sea = header - 26.0 * s;
-    paint(w, h, |x, y| {
+/// The top of the menu: the sun half set over the water. `s` is the size of one unit in pixels.
+pub fn head(w: f32, header: f32, s: f32) -> Picture {
+    let sea = header - 22.0 * s;
+    paint(w, header, |x, y| {
         let colour = if y < sea {
             let sky = along(&SKY, y / sea);
-            mix(sky, along(&SUN, (y - sea + 62.0 * s) / (62.0 * s)), disc(x, y, w - 92.0 * s, sea, 62.0 * s))
-        } else if y < header {
+            mix(sky, along(&SUN, (y - sea + 58.0 * s) / (58.0 * s)), disc(x, y, w - 92.0 * s, sea, 58.0 * s))
+        } else {
             let down = (y - sea) / (header - sea);
             let line = ((y - sea) / (6.5 * s)).fract() < 0.28;
             mix(mix(SKY[2].1, DUSK, 0.45 + down * 0.5), SKY[1].1, if line { 0.6 } else { 0.0 })
-        } else {
-            DUSK
         };
-        pack(colour, inside(x, y, w, h, 18.0 * s) * 0.97)
+        // The box goes on below: only its two upper corners are here
+        pack(colour, inside(x, y, w, header * 2.0, 18.0 * s) * PANEL)
     })
+}
+
+/// The rest of the menu, one colour. It is stretched to the height of the page.
+pub fn body(w: f32) -> Picture {
+    paint(w, 4.0, |_, _| pack(DUSK, PANEL))
+}
+
+/// The foot of the menu, with its two lower corners.
+pub fn foot(w: f32, h: f32, s: f32) -> Picture {
+    paint(w, h, |x, y| pack(DUSK, inside(x, y + h, w, h * 2.0, 18.0 * s) * PANEL))
+}
+
+/// Behind the row of the table the player is on.
+pub fn band(w: f32, h: f32, s: f32) -> Picture {
+    paint(w, h, |x, y| pack([46.0, 33.0, 82.0], inside(x, y, w, h, 9.0 * s)))
+}
+
+/// What the knob of a switch slides in.
+pub fn track(w: f32, h: f32, colour: Colour) -> Picture {
+    paint(w, h, |x, y| pack(colour, inside(x, y, w, h, h / 2.0)))
 }
 
 /// The line the player is on: the sunset, from left to right.
 pub fn bar(w: f32, h: f32, s: f32) -> Picture {
-    paint(w, h, |x, y| pack(along(&LIGHT, x / w), inside(x, y, w, h, 11.0 * s)))
+    paint(w, h, |x, y| pack(along(&LIGHT, x / w), inside(x, y, w, h, 9.0 * s)))
 }
 
 /// The notification: the night, the striped sun on its left, and the light of the sunset along its foot.
@@ -109,14 +128,19 @@ pub fn dot(size: f32, colour: Colour) -> Picture {
     paint(size, size, |x, y| pack(colour, disc(x, y, size / 2.0, size / 2.0, size / 2.0 - 0.5)))
 }
 
-/// A thin line between two parts of the menu.
-pub fn rule(w: f32, h: f32) -> Picture {
-    paint(w, h, |_, _| pack(mix(DUSK, NIGHT, 0.75), 0.97))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_parts_of_the_menu_make_one_box() {
+        let (head, body, foot) = (head(660.0, 108.0, 1.0), body(660.0), foot(660.0, 24.0, 1.0));
+        assert_eq!([head.width, body.width, foot.width], [660; 3]);
+        assert_eq!(body.pixels.iter().collect::<std::collections::HashSet<_>>().len(), 1);
+        assert_eq!(foot.pixels[..660], body.pixels[..660], "no line between them");
+        assert_eq!(foot.pixels[660 * 23], 0, "a round corner");
+        assert!(head.pixels[660 * 107] >> 24 > 200, "square where the rest goes on");
+    }
 
     #[test]
     fn plain_colours() {
@@ -126,7 +150,7 @@ mod tests {
 
     #[test]
     fn corners_are_clear_and_colours_stay_premultiplied() {
-        for p in [menu(460.0, 380.0, 130.0, 1.0), toast(420.0, 84.0, 1.0), bar(400.0, 46.0, 1.0), dot(12.0, [102.0, 240.0, 220.0])] {
+        for p in [head(660.0, 108.0, 1.0), toast(420.0, 84.0, 1.0), band(600.0, 32.0, 1.0), track(40.0, 20.0, [102.0, 240.0, 220.0]), bar(400.0, 46.0, 1.0), dot(12.0, [102.0, 240.0, 220.0])] {
             assert_eq!(p.pixels.len(), p.width * p.height);
             assert_eq!(p.pixels[0], 0, "a round corner");
             assert!(p.pixels[p.width * (p.height / 2) + p.width / 2] >> 24 > 200);

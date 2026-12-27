@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.3.0" src="https://img.shields.io/badge/Version-1.3.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
+  <img alt="Version 1.4.0" src="https://img.shields.io/badge/Version-1.4.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
   <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="License GPL 3.0" src="https://img.shields.io/badge/License-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
@@ -41,13 +41,13 @@ The site also guides you step by step: click **Connect the game**, at the top of
 ### Windows
 
 1. Install [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) if you don't have it yet.
-2. Download [leonida-link-vicehook-1.3.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.3.0.zip).
+2. Download [leonida-link-vicehook-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.0.zip).
 3. Close the game and copy `LeonidaLink.asi` next to `ViceHook.dll`, in the `mods` folder.
 4. Start the game.
 
 ### Linux with PengVIn
 
-1. Download [leonida-link-pengvin-1.3.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.3.0.zip).
+1. Download [leonida-link-pengvin-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.4.0.zip).
 2. Close the game and extract the ZIP.
 3. In the PengVIn launcher, open the **Mods** tab and click **Open folder**. Copy the whole `leonida-link` folder into the folder that opens (`~/.local/share/PengVIn/mods` by default).
 4. In the **Mods** tab, turn on Leonida Link, then start the game. If it isn't in the list, switch to another tab and come back.
@@ -68,7 +68,12 @@ With the game running, open [Leonida Tracker](https://trackleonida.pages.dev) an
 
 When Leonida Tracker shows a new item, a notification says so in the game. It comes within seconds of picking the item up, while the page is open and connected.
 
-`F8` opens the menu, on Windows and on Linux. It shows if the page is connected, turns the notifications on or off, sets the markers on the maps, and changes the language. It works with the arrows and Enter, or with a pad.
+`F8` opens the menu, on Windows and on Linux. It works with the arrows and Enter, or with a pad, and is the same on both systems:
+
+- **Markers**: what the maps of the game show.
+- **Notifications**: on or off, how long, where and how big.
+- **Display**: where the menu is, its size, its background and its animations. On **Menu position**, press Enter to move it anywhere with the arrows.
+- **General**: the language, a link to Leonida Tracker, and a reset.
 
 To change the menu's key:
 
@@ -83,10 +88,10 @@ To change the menu's key:
 
 The game's own maps can show what you have left to find or do: cards, magazines, treasures, meteorites, stunts, labs and more. No missions and no random encounters.
 
-Press `F8`, then choose **Markers on the maps**. You decide for each kind and each map:
+Press `F8` and open the **Markers** tab. You decide for each kind and each map, or open **Details** to choose one by one, such as stunt jumps without time trials:
 
 - **Pause menu map**: every place left, all over Leonida.
-- **Minimap**: only the places nearest to you, from none to 250.
+- **Minimap**: only the places nearest to you, from none to 250, with a maximum distance if you want one.
 
 The markers are off until you turn them on. The list comes from Leonida Tracker, so connect the page once. A marker goes away when the page shows the item as found.
 
@@ -109,7 +114,7 @@ On Windows, the markers need ViceHook 0.16.0 or newer.
 <summary><b>No markers on the maps</b></summary>
 <br>
 
-Open Leonida Tracker with the game running, so the mod gets the list. Then check in the `F8` menu that the map you look at says **Yes**.
+Open Leonida Tracker with the game running, so the mod gets the list. Then check in the `F8` menu that the map you look at is switched on, and **Show the markers** too.
 
 Markers of the minimap disappear for a moment when you press Escape or `M`: the mod takes them away so they don't show on the pause menu map.
 
@@ -122,7 +127,7 @@ Markers of the minimap disappear for a moment when you press Escape or `M`: the 
 Look for this line in the log, which is in the mods folder: `ViceHook.log` on Windows, `.pengvin/logs/leonida-link.log` on PengVIn (the `.pengvin` folder is hidden).
 
 ```text
-Leonida Link 1.3.0: ready on 127.0.0.1:47621
+Leonida Link 1.4.0: ready on 127.0.0.1:47621
 ```
 
 - **The line is missing**: the mod isn't in the right folder, or isn't turned on in PengVIn.

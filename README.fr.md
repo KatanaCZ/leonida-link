@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.3.0" src="https://img.shields.io/badge/Version-1.3.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
+  <img alt="Version 1.4.0" src="https://img.shields.io/badge/Version-1.4.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
   <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="Licence GPL 3.0" src="https://img.shields.io/badge/Licence-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
@@ -41,13 +41,13 @@ Le site te guide aussi pas à pas : clique sur **Connecter le jeu**, en haut de 
 ### Windows
 
 1. Installe [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest), si tu ne l’as pas déjà.
-2. Télécharge [leonida-link-vicehook-1.3.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.3.0.zip).
+2. Télécharge [leonida-link-vicehook-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.0.zip).
 3. Ferme le jeu et copie `LeonidaLink.asi` à côté de `ViceHook.dll`, dans le dossier `mods`.
 4. Lance le jeu.
 
 ### Linux avec PengVIn
 
-1. Télécharge [leonida-link-pengvin-1.3.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.3.0.zip).
+1. Télécharge [leonida-link-pengvin-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.4.0.zip).
 2. Ferme le jeu et décompresse le ZIP.
 3. Dans le lanceur PengVIn, ouvre l’onglet **Mods** et clique sur **Open folder**. Copie le dossier `leonida-link` entier dans le dossier qui s’ouvre (par défaut `~/.local/share/PengVIn/mods`).
 4. Dans l’onglet **Mods**, active Leonida Link, puis lance le jeu. S’il n’est pas dans la liste, change d’onglet puis reviens.
@@ -68,7 +68,12 @@ Jeu lancé, ouvre [Leonida Tracker](https://trackleonida.pages.dev) et clique su
 
 Quand Leonida Tracker affiche un nouvel objet, une notification te le dit dans le jeu. Elle arrive quelques secondes après le ramassage, si la page est ouverte et connectée.
 
-`F8` ouvre le menu, sous Windows comme sous Linux. Il indique si la page est connectée, active ou coupe les notifications, règle les repères sur les cartes et change la langue. Il se contrôle avec les flèches et Entrée, ou à la manette.
+`F8` ouvre le menu, sous Windows comme sous Linux. Il se contrôle avec les flèches et Entrée, ou à la manette, et il est identique sur les deux systèmes :
+
+- **Repères** : ce que montrent les cartes du jeu.
+- **Notifications** : actives ou non, leur durée, leur position et leur taille.
+- **Affichage** : la position du menu, sa taille, son fond et ses animations. Sur **Position du menu**, appuie sur Entrée pour le déplacer où tu veux avec les flèches.
+- **Général** : la langue, un lien vers Leonida Tracker et une réinitialisation.
 
 Pour changer la touche du menu :
 
@@ -83,10 +88,10 @@ Pour changer la touche du menu :
 
 Les cartes du jeu peuvent montrer ce qu’il te reste à trouver ou à faire : cartes, magazines, trésors, météorites, cascades, labos et plus. Ni missions, ni rencontres aléatoires.
 
-Appuie sur `F8`, puis choisis **Repères sur les cartes**. Tu décides pour chaque type et chaque carte :
+Appuie sur `F8` et ouvre l’onglet **Repères**. Tu décides pour chaque type et chaque carte, ou tu ouvres **Détail** pour choisir un par un, par exemple les sauts de cascade sans les contre-la-montre :
 
 - **Carte du menu** : tous les lieux restants, partout en Leonida.
-- **Mini-carte** : seulement les lieux les plus proches de toi, d’aucun à 250.
+- **Mini-carte** : seulement les lieux les plus proches de toi, d’aucun à 250, avec une distance maximale si tu veux.
 
 Les repères sont désactivés au départ. La liste vient de Leonida Tracker : connecte la page une fois. Un repère disparaît quand la page affiche l’objet comme trouvé.
 
@@ -109,7 +114,7 @@ Sous Windows, les repères demandent ViceHook 0.16.0 ou plus récent.
 <summary><b>Aucun repère sur les cartes</b></summary>
 <br>
 
-Ouvre Leonida Tracker pendant que le jeu tourne, pour que le mod reçoive la liste. Vérifie ensuite dans le menu `F8` que la carte que tu regardes est sur **Oui**.
+Ouvre Leonida Tracker pendant que le jeu tourne, pour que le mod reçoive la liste. Vérifie ensuite dans le menu `F8` que la carte que tu regardes est activée, ainsi que **Afficher les repères**.
 
 Les repères de la mini-carte disparaissent un instant quand tu appuies sur Échap ou `M` : le mod les retire pour qu’ils n’apparaissent pas sur la carte du menu.
 
@@ -122,7 +127,7 @@ Les repères de la mini-carte disparaissent un instant quand tu appuies sur Éch
 Cherche cette ligne dans le journal, qui est dans le dossier des mods : `ViceHook.log` sous Windows, `.pengvin/logs/leonida-link.log` sous PengVIn (le dossier `.pengvin` est caché).
 
 ```text
-Leonida Link 1.3.0: ready on 127.0.0.1:47621
+Leonida Link 1.4.0: ready on 127.0.0.1:47621
 ```
 
 - **La ligne manque** : le mod n’est pas dans le bon dossier, ou n’est pas activé dans PengVIn.

@@ -145,7 +145,7 @@ pub struct Markers {
 impl Markers {
     /// None: the host cannot put any.
     pub fn new() -> Option<Self> {
-        let choice = Choice { maps: Maps { menu: 0, mini: 0, around: 0 }, french: false };
+        let choice = Choice { maps: Maps { menu: 0, mini: 0, around: 0, within: 0.0 }, french: false };
         Some(Markers { calls: Calls::find()?, choice, left: Vec::new(), wanted: Vec::new(), wanted_spots: HashSet::new(), placed: Vec::new(), settled: true, at: None, looked: None, dirty: false, room: 0, refused: None, rest: None, said: false, away: None, last_frame: Instant::now(), frames: 0 })
     }
 
@@ -179,7 +179,7 @@ impl Markers {
         } else if key_pressed && self.choice.maps.mini & !self.choice.maps.menu != 0 {
             (self.away, self.frames) = (Some(Instant::now()), 0);
             let menu = self.choice.maps.menu;
-            let stay = self.wanted.iter().filter(|m| m.menu_only || menu >> m.place.kind() & 1 == 1).copied().collect();
+            let stay = self.wanted.iter().filter(|m| m.menu_only || menu >> m.place.item & 1 == 1).copied().collect();
             self.want(stay);
         }
     }

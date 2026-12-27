@@ -38,6 +38,7 @@ const NETWORK: u32 = 1;
 const ERROR: u8 = 0;
 const INFO: u8 = 2;
 const PAD_NAV: u32 = 2;
+const ALT: u8 = 4;
 /// Without a frame of the game for this long, the menu is not on the screen: its keys are the game's.
 const STILL: Duration = Duration::from_millis(400);
 
@@ -147,13 +148,16 @@ extern "C" fn on_menu(_user: usize, _id: u32) {
 }
 
 /// On PengVIn's own thread for the keys. True keeps the key from the game until it is up.
-extern "C" fn on_key(_user: usize, key: u8, down: bool, repeats: u16, _modifiers: u8) -> bool {
+extern "C" fn on_key(_user: usize, key: u8, down: bool, repeats: u16, modifiers: u8) -> bool {
     let key = key as u32;
+    if key == ingame::TAB && modifiers & ALT != 0 {
+        return false; // to another window
+    }
     let open = lock(&OPEN).is_some_and(|t| t.elapsed() < STILL);
     let menu = MENU_ACTION.load(Ordering::Relaxed) == 0 && key == MENU_KEY.load(Ordering::Relaxed);
     let ours = menu || open && (MENU_KEYS.contains(&key) || MENU_PAD.contains(&key));
-    if down && repeats == 0 && (ours || MAP_KEYS.contains(&key)) {
-        ingame::pressed(key);
+    if down && (ours || MAP_KEYS.contains(&key)) {
+        if repeats == 0 { ingame::pressed(key) } else { ingame::held(key) }
     }
     down && ours
 }
@@ -287,7 +291,8 @@ fn start_menu(host: &Host, data_dir: PathBuf) {
     }
     MENU_KEY.store(settings.key, Ordering::Relaxed);
     register(host, settings.key);
-    let markers = settings.on_menu | settings.on_minimap != 0;
+    let maps = settings.maps();
+    let markers = maps.menu | maps.mini != 0;
     ingame::places(places::read(&data_dir));
     ingame::watch(finds::read(&data_dir));
     *lock(&SCREEN) = Some(Screen::new(&Hook, data_dir));

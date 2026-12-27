@@ -220,9 +220,9 @@ extern "C" fn on_unload() {
     server::stop();
 }
 
-extern "C" fn on_key(key: u32, _repeats: u16, _scan: u8, _extended: i32, _alt: i32, was_down: i32, is_up: i32) {
-    if was_down == 0 && is_up == 0 {
-        ingame::pressed(key);
+extern "C" fn on_key(key: u32, _repeats: u16, _scan: u8, _extended: i32, alt: i32, was_down: i32, is_up: i32) {
+    if is_up == 0 && !(key == ingame::TAB && alt != 0) {
+        if was_down == 0 { ingame::pressed(key) } else { ingame::held(key) }
     }
 }
 

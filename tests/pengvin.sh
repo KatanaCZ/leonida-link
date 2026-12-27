@@ -28,12 +28,13 @@ ask http://127.0.0.1:47621/v1/save?since= | grep -aq 'SARC0015~f3ad35e1a05a7da0/
 test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:47621/v1/save)" = 403
 told() { ask -o /dev/null "http://127.0.0.1:47621/v1/updated?key=00000000000000$1&found=$2&lang=$3"; }
 do_() { printf '%s\n' "$*" >&9; }
-F8=119 ENTER=13 ESCAPE=27 BACK=8 LEFT=37 UP=38 RIGHT=39 DOWN=40 M=77 PAD_A=195 PAD_B=196 PAD_DOWN=204
+F8=119 TAB=9 ENTER=13 ESCAPE=27 BACK=8 LEFT=37 UP=38 RIGHT=39 DOWN=40 M=77 PAD_A=195 PAD_B=196 PAD_DOWN=204
 fail() { echo "$1" >&2; head -60 "$work/out/frame" "$work/out/map" >&2; cat "$work/log" >&2; exit 1; }
 # Waits until the test, on the last frame or the markers, is true
 until_() { for _ in $(seq 160); do if "$@"; then return; fi; sleep .05; done; fail "never: $*"; }
 shows() { grep -qF "$1" "$work/out/frame"; }
 hides() { ! grep -qF "$1" "$work/out/frame"; }
+ini() { until_ grep -qF "$1" "$work/data/leonida-link.ini"; }
 markers() { test "$(wc -l < "$work/out/map")" -eq "$1"; }
 on_map() { grep -qP "$1" "$work/out/map"; }
 not_on_map() { ! grep -qP "$1" "$work/out/map"; }
@@ -46,14 +47,24 @@ do_ key $ENTER; until_ grep -qx 'key 13 passed' "$work/log"
 # The menu, in the language of the computer, with the page that asked above
 do_ key $F8
 until_ shows 'Connecté à Leonida Tracker'
-for words in 'Notifications' 'Activées' 'Repères sur les cartes' 'Désactivés  ›' 'Français' 'Ouvrir Leonida Tracker' 'F8 : fermer' $'kept\t8\t2'; do until_ shows "$words"; done
-do_ key $ENTER; until_ shows 'Désactivées'; until_ shows $'notifications\t0' # PengVIn's own switch follows
+for words in 'Repères' 'Notifications' 'Affichage' 'Général' 'Afficher les repères' 'Carte du menu' 'Mini-carte' 'F8 : fermer' $'kept\t9\t2'; do until_ shows "$words"; done
+do_ key $TAB; until_ shows 'Voir un exemple'
+do_ key $DOWN; do_ key $ENTER; until_ shows $'notifications\t0' # PengVIn's own switch follows
+ini 'notifications = off'
 grep -qx 'key 13 kept' "$work/log"
 told a1 1 fr; sleep .3; hides 'nouvel objet' || fail 'a notification while they are off'
-do_ notify 1; until_ shows 'Activées' # and the menu follows PengVIn's
+do_ notify 1; until_ shows $'notifications\t1'; sleep .1 # and the menu follows PengVIn's
 told a2 1 fr; until_ shows '1 nouvel objet trouvé'
 told a3 3 en; until_ shows '4 nouveaux objets trouvés' # one notification, in the language of the menu
-do_ key $DOWN; do_ key $PAD_DOWN; do_ key $PAD_A
+do_ key $PAD_DOWN; do_ key $RIGHT; ini 'notification_time = long'
+# The menu: its size, and moved by hand, then back in its corner
+do_ key $TAB; until_ shows 'Position du menu'
+do_ key $DOWN; do_ key $DOWN; do_ key $LEFT; ini 'menu_size = 90'; do_ key $RIGHT; ini 'menu_size = 100'
+do_ key $UP; do_ key $PAD_A; until_ shows 'Flèches : déplacer'
+do_ key $LEFT; do_ key $DOWN; do_ key $ENTER; until_ shows 'Libre'; ini 'menu_position = 9'
+do_ key $LEFT; ini 'menu_position = top-right'
+do_ key $TAB; until_ shows 'Ouvrir Leonida Tracker'; until_ shows 'Automatique'
+do_ key $DOWN; do_ key $RIGHT; until_ shows 'Français'; do_ key $RIGHT
 until_ shows 'Connected to Leonida Tracker'
 do_ key $DOWN; do_ key $ENTER; until_ grep -sqx 'https://trackleonida.pages.dev' "$work/opened"
 do_ key $ESCAPE; until_ hides 'Language'; until_ shows $'kept\t0\t0'
@@ -69,8 +80,9 @@ test "$(post 'not a list')" = 400
 do_ player 1 0
 sleep 1.2; markers 0 || fail 'markers before the player asks'
 if grep -q 'names ready' "$work/log"; then fail 'the game changed before the player asks'; fi
-do_ key $F8; until_ shows 'Notifications'; do_ key $DOWN; do_ key $ENTER
-until_ shows 'Markers on the maps'; until_ shows $'\t63'; until_ shows '50 markers'
+do_ key $F8; until_ shows 'Notifications'; do_ key $TAB
+until_ shows 'Show the markers'; until_ shows $'\t63'; until_ shows '‹  50  ›'
+for _ in 1 2 3 4; do do_ key $DOWN; done
 do_ key $RIGHT; do_ key $ENTER
 until_ markers 50
 test "$(grep -c 'names ready' "$work/log")" = 1 || fail 'the names of the markers'
@@ -78,16 +90,17 @@ on_map '^Collectible cards\t0\t0\tbaa4ffb4\t[0-9a-f]{8}\tboth$' && on_map '^Kitt
 do_ player 590 0; until_ on_map '^Collectible cards\t590\t0\t'; until_ markers 50
 post "${list/ 590,0/}" > /dev/null; until_ not_on_map '^Collectible cards\t590\t0\t'
 do_ key $LEFT; do_ key $ENTER; until_ markers 62; on_map '^Kitty Litter labs\t9000\t9000\t.*\tmenu$' || fail 'the far lab on the menu'
-until_ shows 'every place left'
+until_ shows 'Enter: show or hide'
 do_ letters 1; until_ hides text; test "$(grep -c ^image "$work/out/frame")" -gt 50 || fail 'the letters of the mod'
-do_ letters 0; do_ key $BACK; until_ shows 'Notifications'; do_ key $ENTER; until_ shows 'every place left'
+do_ letters 0; do_ key $TAB; until_ shows 'Show an example'; for _ in 1 2 3; do do_ key $TAB; done; until_ shows 'Show the markers'
 sleep 2.2; do_ drop 0; until_ markers 62 # another save is loaded: they come back
-do_ key $BACK; until_ shows 'Notifications'; do_ key $DOWN; do_ key $ENTER; until_ shows 'Langue'
+for _ in 1 2 3; do do_ key $TAB; done; until_ shows 'Language'; do_ key $DOWN; do_ key $LEFT; until_ shows 'Langue'
 until_ on_map '^Labos de litière\t9000\t'
 do_ key $PAD_B; until_ hides 'Langue'
 
 # On the minimap alone, they go away while the map of the game is open
-do_ key $F8; until_ shows 'Langue'; do_ key $DOWN; do_ key $ENTER; until_ shows 'Carte du menu'; do_ key $ENTER; until_ markers 50
+do_ key $F8; until_ shows 'Langue'; do_ key $TAB; until_ shows 'Carte du menu'
+for _ in 1 2 3 4; do do_ key $DOWN; done; do_ key $ENTER; until_ markers 50
 do_ key $F8; until_ hides 'Mini-carte'; sleep .5
 do_ key $ESCAPE; sleep .1; do_ run 0; until_ markers 0
 grep -qx 'key 27 passed' "$work/log" || fail 'Escape is the game’s once the menu is closed'
@@ -115,9 +128,9 @@ sleep 1; test ! -s "$work/found" || fail 'the game was asked while it loads'
 do_ ready 1; wait $waiting; grep -q '"found":\["00000021"\]' "$work/found" || fail 'the find after the game was ready again'
 
 # The game stops with the menu open: nothing stays on the screen, and the keys are the game's
-do_ key $F8; until_ shows 'Langue'; do_ run 0; until_ hides 'Langue'
+do_ key $F8; until_ shows 'Carte du menu'; do_ run 0; until_ hides 'Carte du menu'
 do_ key $LEFT; until_ grep -qx 'key 37 passed' "$work/log"
-do_ run 1; until_ shows 'Langue'; do_ key $F8; until_ hides 'Langue'
+do_ run 1; until_ shows 'Carte du menu'; do_ key $F8; until_ hides 'Carte du menu'
 exec 9>&- # the game stops
 wait %1
 cat "$work/log"

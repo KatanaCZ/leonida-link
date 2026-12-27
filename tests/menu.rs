@@ -31,6 +31,12 @@ impl Game {
         assert!(!f.is_null());
         f
     }
+    fn keys(&self, keys: &[u32]) {
+        for key in keys {
+            self.press(*key);
+            std::thread::sleep(Duration::from_millis(12)); // the mod keeps a few keys a frame
+        }
+    }
     fn press(&self, key: u32) {
         // SAFETY: the signature in tests/stand-in/vicehook.rs, as below.
         unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(u32)>(self.function("testPress"))(key) };
@@ -38,7 +44,9 @@ impl Game {
     fn frame(&self) -> String {
         let mut out = vec![0u8; 1 << 16];
         let n = unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(*mut u8, usize) -> usize>(self.function("testFrame"))(out.as_mut_ptr(), out.len()) };
-        String::from_utf8(out[..n].to_vec()).unwrap()
+        let frame = String::from_utf8(out[..n].to_vec()).unwrap();
+        check(&frame);
+        frame
     }
     fn player(&self, x: f32, y: f32, keep: bool) {
         unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(f32, f32, i32)>(self.function("testPlayer"))(x, y, keep as i32) };
@@ -91,7 +99,34 @@ impl Game {
     }
 }
 
+/// What is true of any frame: all of it is on the screen, and PengVIn has room for its pictures. PengVIn keeps 64 for the
+/// mod, and a text is one, whatever its colour.
+fn check(frame: &str) {
+    let mut texts = std::collections::HashSet::new();
+    for line in frame.lines() {
+        let v: Vec<&str> = line.split('\t').collect();
+        let n = |i: usize| v[i].parse::<f32>().unwrap();
+        match v[0] {
+            "image" => {
+                assert!((0..PICTURES).contains(&v[1].parse().unwrap()), "{line}");
+                assert!(n(2) >= 0.0 && n(3) >= 0.0 && n(2) + n(4) <= 1.0001 && n(3) + n(5) <= 1.0001, "out of the screen: {line}");
+                assert!(n(4) > 0.0 && n(5) > 0.0 && n(6) > 0.0 && n(6) <= 1.0, "{line}");
+            }
+            "text" => {
+                assert!((0.0..=1.0).contains(&n(1)) && (0.0..=1.0).contains(&n(2)) && n(3) > 0.0, "out of the screen: {line}");
+                texts.insert((v[3], v[6], v[7]));
+            }
+            _ => {}
+        }
+    }
+    assert!(texts.len() + PICTURES as usize <= 62, "{} texts:\n{frame}", texts.len());
+}
+/// The pictures the mod makes, once each: a new size changes them.
+const PICTURES: i32 = 16;
+
 const ENTER: u32 = 0x0D;
+const TAB: u32 = 0x09;
+const ESCAPE: u32 = 0x1B;
 const BACK: u32 = 0x08;
 const LEFT: u32 = 0x25;
 const UP: u32 = 0x26;
@@ -121,7 +156,12 @@ fn menu_and_notification() {
     assert_eq!(game.frame(), "", "nothing on screen, and no key kept from the game, before the player asks");
 
     game.press(F8);
-    game.until(&["En attente de Leonida Tracker", "Activées", "Français", "keep 40", "keep input 2"], &[]);
+    let clear = |frame: &str| frame.lines().any(|l| l.starts_with("image\t0\t") && l.split('\t').nth(6).unwrap().parse::<f32>().unwrap() < 0.9);
+    let start = Instant::now();
+    while !clear(&game.frame()) {
+        assert!(start.elapsed() < Duration::from_secs(2), "the menu does not fade in");
+    }
+    game.until(&["En attente de Leonida Tracker", "Repères", "Notifications", "Affichage", "Général", "F8 : fermer", "keep 9\n", "keep 40", "keep 119", "keep input 2"], &[]);
     game.shot("menu-waiting");
     let save = get("/v1/save?since=");
     assert!(unpack(&save.body).0.contains(r#""version":"1."#));
@@ -131,7 +171,7 @@ fn menu_and_notification() {
     // The page shows two new items: said once, even when two tabs tell it
     let told = |key: &str, found: u32| get(&format!("/v1/updated?key={key}&found={found}&lang=fr")).status;
     assert_eq!((told("00000000000000a1", 2), told("00000000000000a1", 2)), (204, 204));
-    game.until(&[TITLE, "2 nouveaux objets trouvés", "Dernier objet ajouté à l’instant."], &["4 nouveaux"]);
+    game.until(&[TITLE, "2 nouveaux objets trouvés", "Dernier objet à l’instant"], &["4 nouveaux"]);
     game.shot("menu-toast");
     for bad in ["/v1/updated", "/v1/updated?key=00000000000000a2&found=0", "/v1/updated?key=00000000000000a2&found=x", "/v1/updated?key=a&found=1"] {
         assert_eq!(get(bad).status, 400, "{bad}");
@@ -140,32 +180,118 @@ fn menu_and_notification() {
 
     // Closed: only the notification stays, then nothing, and the game has its keys back
     game.press(BACK);
-    game.until(&[TITLE], &["Langue", "keep"]);
+    game.until(&[TITLE], &["Affichage", "keep"]);
     game.shot("toast");
     game.until(&[], &["image", "text", "keep"]);
 
     // Switched off with the pad: the file remembers it, and nothing comes up any more
+    let file = || std::fs::read_to_string(dir.join("leonida-link.ini")).unwrap();
+    let says = |line: &str| {
+        let start = Instant::now();
+        while !file().contains(&format!("\r\n{line}\r\n")) {
+            assert!(start.elapsed() < Duration::from_secs(5), "no {line} in\n{}", file());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
     game.press(F8);
-    game.until(&["Activées"], &[]);
+    game.until(&["Afficher les repères"], &[]);
+    game.keys(&[TAB, DOWN]);
+    game.until(&["Afficher les notifications", "Durée", "‹  Normale  ›", "‹  En haut à droite  ›", "‹  100 %  ›", "Voir un exemple"], &["Afficher les repères"]);
     game.press(PAD_A);
-    game.until(&["Désactivées"], &[]);
+    says("notifications = off");
     assert_eq!(told("00000000000000a3", 1), 204);
-    game.press(DOWN);
-    game.press(DOWN);
-    game.press(ENTER);
-    game.until(&["Language", "English", "Connected to Leonida Tracker", "\tOff\n"], &[]);
-    game.press(UP);
-    game.press(UP);
-    game.press(ENTER);
-    game.until(&["\tOn\n"], &[]);
+    std::thread::sleep(Duration::from_millis(100));
+    game.until(&[], &[TITLE]);
+    game.press(PAD_A);
+    says("notifications = on");
+
+    // How long, where and how big: each change shows an example there
+    let toast = |frame: &str| {
+        let line = frame.lines().find(|l| l.contains(TITLE)).unwrap_or_else(|| panic!("no notification\n{frame}")).to_owned();
+        let v: Vec<f32> = line.split('\t').skip(1).take(3).map(|n| n.parse().unwrap()).collect();
+        (v[0], v[1], v[2])
+    };
+    game.keys(&[DOWN, RIGHT]);
+    says("notification_time = long");
+    game.until(&[TITLE, "Exemple de notification", "‹  Longue  ›"], &[]);
+    game.keys(&[DOWN, RIGHT, RIGHT]);
+    says("notification_position = top-left");
+    std::thread::sleep(Duration::from_millis(700));
+    assert!(toast(&game.frame()).0 < 0.1);
+    game.keys(&[DOWN, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT]);
+    says("notification_size = 130"); // the last one: it does not start again
+    std::thread::sleep(Duration::from_millis(400));
+    assert!((toast(&game.frame()).2 - 1.3 * 23.0 / 1080.0).abs() < 1e-4);
+    game.shot("menu-notifications");
+    // Moved by hand, then not kept, then kept
+    game.keys(&[UP, ENTER]);
+    game.until(&["Flèches : déplacer", "Exemple de notification"], &[]);
+    game.keys(&[RIGHT, DOWN, DOWN, ESCAPE]);
+    game.until(&["Voir un exemple"], &["Flèches : déplacer", TITLE]);
+    says("notification_position = top-left");
+    game.keys(&[ENTER, RIGHT, DOWN, DOWN, PAD_A]);
+    game.until(&["‹  Libre  ›"], &["Flèches : déplacer"]);
+    assert!(file().contains("\r\nnotification_position = 3") || file().contains("\r\nnotification_position = 4"), "{}", file());
+    // An example, then a real one: only what is new counts
+    game.keys(&[DOWN, DOWN, ENTER]);
+    game.until(&["Exemple de notification"], &[]);
     assert_eq!(told("00000000000000a4", 1), 204);
-    game.until(&["Leonida Tracker updated", "1 new item found"], &[]);
+    game.until(&["1 nouvel objet trouvé"], &["Exemple"]);
+
+    // The menu: its corner, its size, how dark it is, and moved by hand up to every edge
+    game.keys(&[TAB, DOWN]);
+    game.until(&["Position du menu", "Taille du menu", "Opacité du fond", "Animations"], &["Voir un exemple"]);
+    let title = |frame: &str| {
+        let line = frame.lines().find(|l| l.contains("Leonida Tracker") && l.contains("Connecté")).unwrap().to_owned();
+        let v: Vec<f32> = line.split('\t').skip(1).take(3).map(|n| n.parse().unwrap()).collect();
+        (v[0], v[1], v[2])
+    };
+    game.keys(&[RIGHT, RIGHT]);
+    says("menu_position = top-left");
+    std::thread::sleep(Duration::from_millis(700));
+    assert!(title(&game.frame()).0 < 0.1);
+    game.shot("menu-display");
+    game.keys(&[DOWN, LEFT, LEFT]);
+    says("menu_size = 80");
+    game.keys(&[DOWN, LEFT]);
+    says("menu_opacity = 90");
+    game.keys(&[DOWN, ENTER]);
+    says("animations = off");
+    game.keys(&[UP, UP, UP, ENTER]);
+    game.until(&["Flèches : déplacer"], &[]);
+    for (way, times) in [(RIGHT, 90), (DOWN, 60), (LEFT, 90), (UP, 60), (RIGHT, 20)] {
+        game.keys(&vec![way; times]);
+        game.frame();
+    }
+    game.press(F8); // closed while it moves: it stays there
+    game.until(&[], &["Affichage", "keep"]);
+    assert!(!file().contains("menu_position = top") && file().contains(",0\r\nmenu_size"), "{}", file());
+    game.press(F8);
+    game.until(&["‹  Libre  ›", "Entrée : déplacer"], &["Flèches : déplacer"]); // it opens where the player was
+
+    // The language, then everything as it was at first, but for the language
+    game.keys(&[TAB, DOWN]);
+    game.until(&["‹  Français  ›"], &[]);
+    game.press(RIGHT);
+    game.until(&["Language", "‹  English  ›", "Connected to Leonida Tracker", "Enter", "F8: close"][..3], &[]);
+    game.keys(&[DOWN, DOWN, ENTER]);
+    game.until(&["Reset everything", "Enter to confirm"], &[]);
+    game.press(UP);
+    game.until(&[], &["Enter to confirm"]);
+    assert!(file().contains("menu_size = 80"));
+    game.keys(&[DOWN, ENTER, ENTER]);
+    says("menu_size = 100");
+    game.until(&["Reset everything"], &["Enter to confirm"]);
     game.shot("menu-en");
-    game.press(ENTER);
+    for line in ["menu_key = F8", "notifications = on", "language = en", "markers = off", "menu_map = none", "menu_position = top-right", "notification_position = top-right", "animations = on"] {
+        says(line);
+    }
+    assert_eq!(told("00000000000000a5", 1), 204);
+    game.until(&["Leonida Tracker updated", "1 new item found"], &[]);
+    game.press(TAB); // back to the first tab
+    game.until(&["Show the markers"], &[]);
     game.press(F8);
     game.until(&[], &["image", "text", "keep"]);
-    let file = std::fs::read_to_string(dir.join("leonida-link.ini")).unwrap();
-    assert!(file.contains("menu_key = F8\r\nnotifications = off\r\nlanguage = en\r\n"), "{file}");
 
     markers(&game, &dir);
     finds(&game, &dir);
@@ -216,14 +342,10 @@ fn markers(game: &Game, dir: &Path) {
 
     let mini = |m: &[&str]| m.iter().filter(|l| !l.ends_with(" menu only")).count();
     game.press(F8);
-    game.press(DOWN);
-    game.press(ENTER);
-    game.until(&["Markers on the maps", "Pause menu map", "Minimap", "\t764\n", "Collectible cards", "\t61\n", "50 markers", "\tNo\n"], &["Notifications", "\tYes\n"]);
+    game.until(&["Show the markers", "Pause map", "Minimap", "\t764\n", "Collectible cards", "\t61\n", "‹  50  ›", "‹  No limit  ›"], &["Show notifications"]);
 
     // The minimap alone: the 50 nearest. They follow the player, and what is found goes away
-    game.press(RIGHT);
-    game.press(ENTER);
-    game.until(&["\tYes\n", "markers nearest to you"], &[]);
+    game.keys(&[DOWN, DOWN, DOWN, DOWN, RIGHT, ENTER]);
     game.map("the 50 nearest", |m| m.len() == 50 && mini(m) == 50 && m.contains(&"Collectible cards 0 0 baa4ffb4") && m.contains(&"Kitty Litter labs 2 2 0493c56c") && m.contains(&"Collectible cards 470 0 baa4ffb4"));
     game.player(590.0, 0.0, true);
     game.map("moved", |m| m.len() == 50 && m.contains(&"Collectible cards 590 0 baa4ffb4") && !m.contains(&"Collectible cards 0 0 baa4ffb4"));
@@ -237,38 +359,55 @@ fn markers(game: &Game, dir: &Path) {
 
     // Labs and cards on the map of the menu too: all of them, and still 50 on the minimap
     let cards = |m: &[&str]| m.iter().filter(|l| l.starts_with("Collectible cards")).count();
-    game.press(LEFT);
-    game.press(DOWN);
-    game.press(ENTER);
-    game.until(&["\tSome\n", "every place left"], &["markers nearest to you"]);
+    game.keys(&[LEFT, DOWN, ENTER]);
     game.map("every card", |m| cards(m) == 59 && mini(m) == 51);
     game.shot("menu-map");
     // No card on the minimap: its 50 are the 3 labs and 47 stunts
-    game.press(RIGHT);
-    game.press(ENTER);
+    game.keys(&[RIGHT, ENTER]);
     game.map("cards on the menu only", |m| m.len() == 1 + 59 + 50 && mini(m) == 51 && m.iter().filter(|l| l.starts_with("Collectible cards")).all(|l| l.ends_with(" menu only")));
 
-    // The number: the last line, with the arrows
-    game.press(UP);
-    game.press(UP);
-    game.press(RIGHT);
-    game.until(&["100 markers", "change the number"], &[]);
-    game.shot("menu-map-around");
+    // One item of a kind alone: the stunts without the jumps, then with them again
+    game.keys(&[DOWN; 7]);
+    game.keys(&[RIGHT]);
+    game.until(&["Enter: choose one by one"], &[]);
+    game.press(ENTER);
+    game.until(&["Stunts", "Stunt jumps", "Under the bridge", "Time trials", "Backspace: all categories"], &["Collectible cards", "Show the markers"]);
+    game.shot("menu-items");
+    game.keys(&[DOWN, ENTER]);
+    game.map("no jump on the minimap", |m| m.len() == 1 + 59 + 3 && mini(m) == 4);
+    game.press(ENTER);
+    game.map("the jumps again", |m| m.len() == 1 + 59 + 50);
+    game.press(BACK);
+    game.until(&["Collectible cards", "Show the markers"], &["Stunt jumps"]);
+
+    // All of them off, and on again as they were
+    game.keys(&[UP; 11]);
+    game.until(&["Enter: turn on or off"], &[]);
+    game.press(ENTER);
+    game.map("none", |m| m.len() == 1);
+    game.press(ENTER);
+    game.map("as before", |m| m.len() == 1 + 59 + 50);
+
+    // The number, and how far
+    game.keys(&[DOWN, RIGHT]);
+    game.until(&["‹  100  ›", "Left, right: change"], &[]);
     game.map("100 on the minimap", |m| mini(m) == 101);
+    game.keys(&[DOWN, RIGHT]);
+    game.until(&["‹  250 m  ›"], &[]);
+    game.map("nothing that near", |m| mini(m) == 1);
     game.press(LEFT);
-    game.press(LEFT);
-    game.until(&["25 markers"], &[]);
+    game.map("anywhere", |m| mini(m) == 101);
+    game.keys(&[UP, LEFT, LEFT]);
+    game.until(&["‹  25  ›"], &[]);
     game.map("25 on the minimap", |m| mini(m) == 26);
-    game.press(LEFT);
-    game.until(&["‹  None  ›", "Minimap: no marker."], &[]);
+    game.keys(&[LEFT, LEFT]);
+    game.until(&["‹  None  ›"], &[]);
     game.map("none on the minimap", |m| mini(m) == 1);
-    game.press(RIGHT);
+    game.keys(&[RIGHT, RIGHT]);
     game.map("25 again", |m| mini(m) == 26);
 
     // Everything on the map of the menu: the game has 400 places, and 96 stay free. The stunts far away are grouped
-    game.press(DOWN);
-    game.press(LEFT);
-    game.press(ENTER);
+    game.keys(&[DOWN, DOWN, LEFT, ENTER]);
     let grouped = |m: &[&str]| m.iter().filter(|l| l.contains("(several here)")).count();
     game.map("all", |m| m.len() <= 304 && mini(m) == 26 && grouped(m) > 0 && m.contains(&"Kitty Litter labs 9000 9000 0493c56c menu only"));
     game.until(&["one marker can stand for several"], &[]);
@@ -282,7 +421,7 @@ fn markers(game: &Game, dir: &Path) {
     game.map("room for all", |m| m.len() == 763 && mini(m) == 26 && grouped(m) == 0);
     assert_eq!(game.refused(), 0, "the game never runs out of room");
     let file = std::fs::read_to_string(dir.join("leonida-link.ini")).unwrap();
-    assert!(file.ends_with("menu_map = all\r\nminimap = books,treasures,meteorites,flamingos,scans,vehicles,stunts,flights,labs,activities\r\nminimap_around = 25\r\n"), "{file}");
+    assert!(file.contains("markers = on\r\nmenu_map = all\r\nminimap = books,treasures,meteorites,flamingos,scans,vehicles,stunts,flights,labs,activities\r\nminimap_around = 25\r\n"), "{file}");
 
     // Off: only the game's own stays
     game.press(ENTER);
@@ -305,12 +444,8 @@ fn markers(game: &Game, dir: &Path) {
     game.map("away", own);
     game.map("back", |m| m.len() == 26);
     game.press(F8);
-    game.press(DOWN);
-    game.press(ENTER);
-    game.until(&["Pause menu map"], &[]);
-    game.press(RIGHT);
-    game.press(ENTER);
-    game.press(ENTER);
+    game.until(&["Pause map"], &[]);
+    game.keys(&[RIGHT, ENTER, ENTER]);
     game.map("off", |m| m == ["the game's own 0 0 00000000"]);
 
     // On a build of the game whose pool cannot be read: a hundred at most
@@ -322,8 +457,11 @@ fn markers(game: &Game, dir: &Path) {
     game.map("still a hundred", |m| (50..=101).contains(&m.len()));
     game.press(ENTER);
     game.map("off again", |m| m == ["the game's own 0 0 00000000"]);
-    game.press(BACK);
-    game.until(&["Notifications"], &[]);
+    // Turned on with nothing chosen: everything, on both maps
+    game.keys(&[UP, UP, UP, ENTER]);
+    game.map("everything", |m| m.len() > 50);
+    game.press(ENTER);
+    game.map("nothing", |m| m == ["the game's own 0 0 00000000"]);
     game.press(BACK);
     game.until(&[], &["image", "text", "keep"]);
 }

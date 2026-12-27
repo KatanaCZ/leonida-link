@@ -131,11 +131,6 @@ pub struct Place {
 }
 
 impl Place {
-    /// Its rank in KINDS.
-    pub fn kind(&self) -> usize {
-        ITEMS[self.item as usize].kind
-    }
-
     pub fn key(&self) -> (u8, u32, u32) {
         (self.item, self.x.to_bits(), self.y.to_bits())
     }
@@ -175,7 +170,7 @@ pub fn write(folder: &Path, text: &str) -> std::io::Result<()> {
     std::fs::write(folder.join(FILE), text)
 }
 
-/// The kinds on each map of the game, one bit each in the order of KINDS.
+/// The items on each map of the game, one bit each in the order of ITEMS.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Maps {
     /// The map of the pause menu shows every place left, grouped where the game has no room for all.
@@ -183,6 +178,8 @@ pub struct Maps {
     /// The minimap shows the nearest ones, `around` at most.
     pub mini: u32,
     pub around: usize,
+    /// No farther than this from the player, in metres. 0: anywhere.
+    pub within: f32,
 }
 
 /// A marker to put on the maps of the game.
@@ -206,7 +203,7 @@ const STEP: f32 = 250.0;
 /// Two items of a kind at the same place count once.
 pub fn choose(places: &[Place], maps: &Maps, at: (f32, f32), room: usize) -> Vec<Mark> {
     let mark = |menu_only| move |place| Mark { place, menu_only, several: false };
-    let mut out: Vec<Mark> = nearest(places, maps.mini, at).into_iter().take(maps.around.min(room)).map(mark(false)).collect();
+    let mut out: Vec<Mark> = nearest(places, maps.mini, at).into_iter().take_while(|p| maps.within == 0.0 || far(p.x - at.0, p.y - at.1) <= maps.within).take(maps.around.min(room)).map(mark(false)).collect();
     let near: HashSet<_> = out.iter().map(|m| m.place.key()).collect();
     let room = room - out.len();
 
@@ -225,9 +222,9 @@ pub fn choose(places: &[Place], maps: &Maps, at: (f32, f32), room: usize) -> Vec
     out
 }
 
-fn nearest(places: &[Place], kinds: u32, (x, y): (f32, f32)) -> Vec<Place> {
+fn nearest(places: &[Place], items: u32, (x, y): (f32, f32)) -> Vec<Place> {
     let far = |p: &Place| (p.x - x).powi(2) + (p.y - y).powi(2);
-    let mut out: Vec<Place> = places.iter().filter(|p| kinds >> p.kind() & 1 == 1).copied().collect();
+    let mut out: Vec<Place> = places.iter().filter(|p| items >> p.item & 1 == 1).copied().collect();
     out.sort_by(|a, b| far(a).total_cmp(&far(b)).then(a.item.cmp(&b.item)).then(a.x.total_cmp(&b.x)).then(a.y.total_cmp(&b.y)));
     out.dedup();
     out
@@ -286,13 +283,15 @@ mod tests {
     #[test]
     fn every_place_on_the_menu_and_the_nearest_on_the_minimap() {
         let places = parse("leonida-places 1\ncards 100,0 10,0 -10,0 10,0\nmagazines 1,0\nlabs 50,0").unwrap();
-        let (cards, books, all) = (0b1, 0b10, (1 << KINDS.len()) - 1);
-        let xs = |menu, mini, around| choose(&places, &Maps { menu, mini, around }, (0.0, 0.0), 99).iter().map(|m| (m.place.x, m.menu_only)).collect::<Vec<_>>();
+        let (cards, books, all) = (0b1, 0b100, (1 << ITEMS.len()) - 1);
+        let xs = |menu, mini, around| choose(&places, &Maps { menu, mini, around, within: 0.0 }, (0.0, 0.0), 99).iter().map(|m| (m.place.x, m.menu_only)).collect::<Vec<_>>();
         assert_eq!(xs(all, all, 2), [(1.0, false), (-10.0, false), (10.0, true), (50.0, true), (100.0, true)]);
         assert_eq!(xs(cards, books, 9), [(1.0, false), (-10.0, true), (10.0, true), (100.0, true)]);
         assert_eq!(xs(0, cards, 2), [(-10.0, false), (10.0, false)]);
         assert_eq!(xs(books, 0, 9), [(1.0, true)]);
         assert_eq!(xs(0, 0, 9), []);
+        let near = choose(&places, &Maps { menu: cards, mini: all, around: 9, within: 50.0 }, (0.0, 0.0), 99);
+        assert_eq!(near.iter().map(|m| (m.place.x, m.menu_only)).collect::<Vec<_>>(), [(1.0, false), (-10.0, false), (10.0, false), (50.0, false), (100.0, true)]);
     }
 
     #[test]
@@ -300,7 +299,7 @@ mod tests {
         // 2,500 cards and 2,500 books all over a map of 10 km
         let line = |id: &str, d: i32| format!("{id}{}\n", (0..2500).map(|i| format!(" {},{}", i % 50 * 200 - 5000 + d, i / 50 * 200 - 5000)).collect::<String>());
         let places = parse(&format!("leonida-places 1\n{}{}", line("cards", 0), line("magazines", 9))).unwrap();
-        let maps = Maps { menu: 0b11, mini: 0b11, around: 25 };
+        let maps = Maps { menu: 0b101, mini: 0b101, around: 25, within: 0.0 };
         for room in [0, 1, 20, 100, 300, 1000, 4999] {
             let marks = choose(&places, &maps, (0.0, 0.0), room);
             assert!(marks.len() <= room, "{} for {room}", marks.len());
