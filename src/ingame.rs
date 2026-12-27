@@ -1,19 +1,18 @@
-//! What the player sees in the game: a small menu, and a notification each time the page has shown something new. ViceHook
-//! draws it and gives the keys. Without ViceHook (another ASI loader), the link works the same, with nothing on screen.
+//! What the player sees in the game: a small menu, and a notification each time the page has shown something new. `host`
+//! draws it and gives the keys: ViceHook on Windows, PengVIn on Linux.
 
-use std::ffi::{c_char, c_void, CStr, CString};
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use crate::finds::Watch;
+use crate::host::{found, log, open_site, system_french, Hook, NO_MARKERS};
 use crate::markers::{Choice, Fits, Markers};
-use crate::places::{self, Maps, Place, KINDS};
+use crate::places::{Maps, Place, KINDS};
 use crate::raster::{self, Picture};
 use crate::server;
-use crate::settings::{key_name, updated_words, Settings, ALL_KINDS, AROUND};
+use crate::settings::{updated_words, Settings, ALL_KINDS, AROUND};
 
-const SITE: &str = "https://trackleonida.pages.dev";
 const WORDMARK: &[u8] = include_bytes!("../assets/wordmark.bgra"); // drawn by tools/readme_art of the tracker
 const WORDMARK_WIDTH: usize = 480;
 
@@ -23,8 +22,9 @@ const FAINT: u32 = 0xC8BD_DB80;
 const NIGHT: u32 = 0x120A_26FF;
 const GULF: [f32; 3] = [102.0, 240.0, 220.0];
 const SUNSET: [f32; 3] = [255.0, 179.0, 124.0];
-const PLAIN: i32 = 0; // Segoe UI SemiBold
-const TITLE: i32 = 3; // Bahnschrift SemiBold SemiCondensed
+/// Fonts, by the numbers of ViceHook: Segoe UI SemiBold, and Bahnschrift SemiBold SemiCondensed. PengVIn has one of its own.
+const PLAIN: i32 = 0;
+const TITLE: i32 = 3;
 
 const ENTER: u32 = 0x0D;
 const ESCAPE: u32 = 0x1B;
@@ -40,92 +40,17 @@ const PAD_DOWN: u32 = 0xCC;
 const PAD_LEFT: u32 = 0xCD;
 const PAD_RIGHT: u32 = 0xCE;
 /// The keys that open the menu of the game or its map: Escape, M, and the two in the middle of a pad.
-const MAP_KEYS: [u32; 4] = [ESCAPE, 'M' as u32, 0xCF, 0xD0];
-const PAD_NAV: u32 = 2;
+pub const MAP_KEYS: [u32; 4] = [ESCAPE, 'M' as u32, 0xCF, 0xD0];
+/// The keys of the menu while it is open, besides the one that opens it.
+pub const MENU_KEYS: [u32; 7] = [ENTER, ESCAPE, BACK, LEFT, UP, RIGHT, DOWN];
+#[cfg(target_os = "linux")] // ViceHook keeps them all at once
+pub const MENU_PAD: [u32; 6] = [PAD_A, PAD_B, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT];
 
 const SHOWN: Duration = Duration::from_millis(5500);
 const FADE: f32 = 0.28;
 /// A page asks every 5 seconds; browsers slow down a page that stays hidden, to once a minute at most.
 const CONNECTED: Duration = Duration::from_secs(75);
 
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetModuleHandleW(name: *const u16) -> *mut c_void;
-    fn GetProcAddress(module: *mut c_void, name: *const c_char) -> *mut c_void;
-    fn GetUserDefaultUILanguage() -> u16;
-    fn GetCurrentProcessId() -> u32;
-}
-#[link(name = "user32")]
-extern "system" {
-    fn GetForegroundWindow() -> *mut c_void;
-    fn GetWindowThreadProcessId(window: *mut c_void, process: *mut u32) -> u32;
-    fn GetClientRect(window: *mut c_void, rect: *mut [i32; 4]) -> i32;
-}
-#[link(name = "shell32")]
-extern "system" {
-    fn ShellExecuteW(window: *mut c_void, verb: *const u16, file: *const u16, args: *const u16, dir: *const u16, show: i32) -> *mut c_void;
-}
-
-type Script = extern "C" fn();
-type KeyHandler = extern "C" fn(u32, u16, u8, i32, i32, i32, i32);
-
-/// The functions of ViceHook used here (sdk/inc/main.h of ViceHook 0.16.0).
-struct Hook {
-    script_register: extern "C" fn(*mut c_void, Script),
-    wait: extern "C" fn(u32),
-    keys: extern "C" fn(KeyHandler),
-    keys_off: extern "C" fn(KeyHandler),
-    keep_key: extern "C" fn(i32),
-    keep_input: extern "C" fn(u32),
-    image: extern "C" fn(i32, f32, f32, f32, f32, f32),
-    text: extern "C" fn(*const c_char, f32, f32, f32, u32, i32, i32),
-    new_picture: extern "C" fn(*const u32, i32, i32) -> i32,
-    set_picture: extern "C" fn(i32, *const u32, i32, i32) -> i32,
-    on_unload: extern "C" fn(*mut c_void, Script),
-}
-
-pub fn vicehook(name: &CStr) -> Option<*mut c_void> {
-    let dll: Vec<u16> = "ViceHook.dll\0".encode_utf16().collect();
-    // SAFETY: both names end with a zero.
-    let found = unsafe {
-        let hook = GetModuleHandleW(dll.as_ptr());
-        if hook.is_null() { hook } else { GetProcAddress(hook, name.as_ptr()) }
-    };
-    (!found.is_null()).then_some(found)
-}
-
-impl Hook {
-    fn find() -> Option<Self> {
-        // SAFETY: each type is the one ViceHook's header gives for that name; on x64 there is one calling convention.
-        macro_rules! get {
-            ($name:literal) => { unsafe { std::mem::transmute(vicehook($name)?) } };
-        }
-        Some(Hook {
-            script_register: get!(c"scriptRegister"),
-            wait: get!(c"scriptWait"),
-            keys: get!(c"keyboardHandlerRegister"),
-            keys_off: get!(c"keyboardHandlerUnregister"),
-            keep_key: get!(c"blockGameKey"),
-            keep_input: get!(c"blockGameInput"),
-            image: get!(c"drawImage"),
-            text: get!(c"drawTextFont"),
-            new_picture: get!(c"createTextureFromPixels"),
-            set_picture: get!(c"setTexturePixels"),
-            on_unload: get!(c"unloadHandlerRegister"),
-        })
-    }
-}
-
-/// Writes in ViceHook's log. False when it is not there.
-pub fn log(line: &CStr) -> bool {
-    let Some(f) = vicehook(c"logLine") else { return false };
-    // SAFETY: `void logLine(const char*)`.
-    unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(*const c_char)>(f)(line.as_ptr()) };
-    true
-}
-
-static HOOK: OnceLock<Hook> = OnceLock::new();
-static FOLDER: OnceLock<PathBuf> = OnceLock::new();
 static PRESSED: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 /// Items the page has shown since the last notification, and when the last ones came.
 static NEW: Mutex<(u32, Option<Instant>)> = Mutex::new((0, None));
@@ -133,7 +58,14 @@ static NEW: Mutex<(u32, Option<Instant>)> = Mutex::new((0, None));
 /// The places the page sent, until the script takes them.
 static PLACES: Mutex<Option<Vec<Place>>> = Mutex::new(None);
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+/// The items the page follows, until the script takes them.
+static WATCH: Mutex<Option<Vec<u32>>> = Mutex::new(None);
+/// Items to ask the game about in a frame: a round of all of them takes a second or two.
+const ASKED_AT_ONCE: usize = 16;
+/// How long the player must be in the world first: a save may be coming in.
+const IN_WORLD: Duration = Duration::from_secs(2);
+
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -143,67 +75,25 @@ pub fn updated(found: u32) {
     *new = (new.0.saturating_add(found), Some(Instant::now()));
 }
 
-/// The page has sent what is left to find or do.
-pub fn places(list: Vec<Place>, text: &str) {
-    if let Some(folder) = FOLDER.get() {
-        let _ = places::write(folder, text); // without the file, the page sends it again next time
-    }
+fn connected() -> bool {
+    server::page_seen().is_some_and(|t| t.elapsed() < CONNECTED)
+}
+
+/// What is left to find or do, for the next frame.
+pub fn places(list: Vec<Place>) {
     *lock(&PLACES) = Some(list);
 }
 
-pub enum Shown {
-    /// The name of the key that opens the menu.
-    Menu(String),
-    /// ViceHook is missing or too old: the link works, with nothing on screen.
-    Nothing,
+/// The items the page follows, for the next frame.
+pub fn watch(list: Vec<u32>) {
+    *lock(&WATCH) = Some(list);
 }
 
-/// Puts the menu in the game. `module`: this plugin.
-pub fn start(module: *mut c_void, folder: PathBuf) -> Shown {
-    let Some(hook) = Hook::find() else { return Shown::Nothing };
-    let settings = Settings::read(&folder);
-    let key = settings.key;
-    if !Settings::names_the_key(&folder) {
-        let _ = settings.write(&folder);
-    }
-    *lock(&PLACES) = Some(places::read(&folder));
-    let _ = FOLDER.set(folder);
-    let hook = HOOK.get_or_init(|| hook);
-    (hook.on_unload)(module, on_unload);
-    (hook.keys)(on_key);
-    (hook.script_register)(module, script);
-    Shown::Menu(key_name(key))
-}
-
-/// ViceHook is about to load the plugins again: the new copy needs the port and the keys.
-extern "C" fn on_unload() {
-    if let Some(hook) = HOOK.get() {
-        (hook.keys_off)(on_key);
-    }
-    server::stop();
-}
-
-extern "C" fn on_key(key: u32, _repeats: u16, _scan: u8, _extended: i32, _alt: i32, was_down: i32, is_up: i32) {
-    if was_down == 0 && is_up == 0 {
-        let mut pressed = lock(&PRESSED);
-        if pressed.len() < 16 {
-            pressed.push(key);
-        }
-    }
-}
-
-extern "C" fn script() {
-    let (Some(hook), Some(folder)) = (HOOK.get(), FOLDER.get()) else { return };
-    let mut screen = Some(Screen::new(hook, folder.clone()));
-    loop {
-        // A fault here must not close the game: the menu stops, and the link goes on
-        if let Some(s) = &mut screen {
-            if catch_unwind(AssertUnwindSafe(|| s.frame())).is_err() {
-                log(c"Leonida Link: the menu stopped after an error. The link still works.");
-                screen = None;
-            }
-        }
-        (hook.wait)(0);
+/// The player pressed this key, or this button of a pad.
+pub fn pressed(key: u32) {
+    let mut pressed = lock(&PRESSED);
+    if pressed.len() < 16 {
+        pressed.push(key);
     }
 }
 
@@ -222,7 +112,7 @@ struct Pictures {
     wordmark: i32,
 }
 
-struct Screen {
+pub struct Screen {
     hook: &'static Hook,
     folder: PathBuf,
     settings: Settings,
@@ -238,6 +128,9 @@ struct Screen {
     /// There, the column: 0 the map of the menu, 1 the minimap.
     column: usize,
     markers: Option<Markers>,
+    watch: Watch,
+    /// Since when the player is in the world.
+    in_world: Option<Instant>,
     /// The places left, of each kind.
     left: [usize; KINDS.len()],
     toast: Option<(Instant, u32)>,
@@ -259,11 +152,9 @@ const EDGE: f32 = 40.0; // from the top and the right of the screen
 const PAD: f32 = 26.0;
 
 impl Screen {
-    fn new(hook: &'static Hook, folder: PathBuf) -> Self {
-        // SAFETY: no argument. 0x0C is French, whatever the country.
-        let system_french = unsafe { GetUserDefaultUILanguage() } & 0x3FF == 0x0C;
+    pub fn new(hook: &'static Hook, folder: PathBuf) -> Self {
         let settings = Settings::read(&folder);
-        Screen { hook, folder, settings, system_french, size: (1920, 1080), pictures: None, open: false, keep_until: None, line: 0, map: false, column: 0, markers: Markers::new(), left: [0; KINDS.len()], toast: None }
+        Screen { hook, folder, settings, system_french: system_french(), size: (1920, 1080), pictures: None, open: false, keep_until: None, line: 0, map: false, column: 0, markers: Markers::new(), watch: Watch::default(), in_world: None, left: [0; KINDS.len()], toast: None }
     }
 
     fn french(&self) -> bool {
@@ -274,7 +165,17 @@ impl Screen {
         if self.french() { fr } else { en }
     }
 
-    fn frame(&mut self) {
+    /// The menu is open: its keys are not for the game.
+    #[cfg(target_os = "linux")]
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Once a frame, on the script's thread. `playing`: the player is in the world, where markers can be put.
+    pub fn frame(&mut self, playing: bool) {
+        if let Some(on) = self.hook.notifications() {
+            self.settings.notifications = on;
+        }
         if let Some(list) = lock(&PLACES).take() {
             self.left = [0; KINDS.len()];
             list.iter().for_each(|p| self.left[p.kind()] += 1);
@@ -290,26 +191,41 @@ impl Screen {
         }
         let maps = Maps { menu: self.settings.on_menu, mini: self.settings.on_minimap, around: self.settings.around };
         let choice = Choice { maps, french: self.french() };
-        if let Some(m) = &mut self.markers {
+        if let Some(m) = self.markers.as_mut().filter(|_| playing) {
             m.frame(choice, map_key);
         }
+        self.look_for_finds(playing);
         let new = std::mem::take(&mut lock(&NEW).0);
         if new > 0 && self.settings.notifications {
             let before = self.toast.filter(|t| t.0.elapsed() < SHOWN).map_or(0, |t| t.1);
             self.toast = Some((Instant::now(), before + new));
         }
         if self.open || self.keep_until.is_some_and(|t| Instant::now() < t) {
-            for key in [ENTER, ESCAPE, BACK, LEFT, UP, RIGHT, DOWN, self.settings.key] {
-                (self.hook.keep_key)(key as i32);
-            }
-            (self.hook.keep_input)(PAD_NAV);
+            self.hook.keep(&MENU_KEYS, self.settings.key);
         }
         if self.toast.is_some_and(|t| t.0.elapsed() >= SHOWN) {
             self.toast = None;
         }
         if self.open || self.toast.is_some() {
-            self.measure();
+            self.size = self.hook.size().unwrap_or(self.size);
             self.draw();
+        }
+    }
+
+    /// Tells the page what the player picks up, while a page is there to show it.
+    fn look_for_finds(&mut self, playing: bool) {
+        if let Some(list) = lock(&WATCH).take() {
+            self.watch.items(list);
+        }
+        let Some(calls) = self.markers.as_ref().map(|m| &m.calls).filter(|c| playing && connected() && c.player().is_some()) else {
+            self.in_world = None;
+            self.watch.start_over();
+            return;
+        };
+        if self.in_world.get_or_insert_with(Instant::now).elapsed() >= IN_WORLD {
+            if let Some(list) = self.watch.ask(ASKED_AT_ONCE, |item| calls.found(item)) {
+                found(list);
+            }
         }
     }
 
@@ -370,33 +286,9 @@ impl Screen {
                 return;
             }
         }
+        self.hook.chose(&self.settings);
         if self.settings.write(&self.folder).is_err() {
             log(c"Leonida Link: leonida-link.ini could not be written. The choice lasts until the game closes.");
-        }
-    }
-
-    /// The size of the game's picture, while the game is in front.
-    fn measure(&mut self) {
-        let (mut rect, mut process) = ([0i32; 4], 0u32);
-        // SAFETY: Windows fills both, and refuses a window that is gone.
-        let ours = unsafe {
-            let window = GetForegroundWindow();
-            GetWindowThreadProcessId(window, &mut process);
-            process == GetCurrentProcessId() && GetClientRect(window, &mut rect) != 0
-        };
-        if ours && rect[2] >= 320 && rect[3] >= 240 {
-            self.size = (rect[2], rect[3]);
-        }
-    }
-
-    fn put(&self, before: Option<i32>, p: &Picture) -> i32 {
-        let (w, h) = (p.width as i32, p.height as i32);
-        match before.filter(|id| *id >= 0) {
-            Some(id) => {
-                (self.hook.set_picture)(id, p.pixels.as_ptr(), w, h);
-                id
-            }
-            None => (self.hook.new_picture)(p.pixels.as_ptr(), w, h),
         }
     }
 
@@ -413,17 +305,17 @@ impl Screen {
         let word = Picture { width: WORDMARK_WIDTH, height: word.len() / WORDMARK_WIDTH, pixels: word };
         self.pictures = Some(Pictures {
             height,
-            menu: self.put(old.map(|p| p.menu), &raster::menu(MENU.0 * s, MENU.1 * s, HEADER * s, s)),
-            map_menu: self.put(old.map(|p| p.map_menu), &raster::menu(MAP_MENU.0 * s, MAP_MENU.1 * s, HEADER * s, s)),
-            bar: self.put(old.map(|p| p.bar), &raster::bar((MENU.0 - PAD) * s, LINE * s, s)),
-            map_bar: self.put(old.map(|p| p.map_bar), &raster::bar((MAP_MENU.0 - PAD) * s, MAP_LINE * s, s)),
-            cell: self.put(old.map(|p| p.cell), &raster::bar(COLUMN * s, MAP_LINE * s, s)),
-            map_rule: self.put(old.map(|p| p.map_rule), &raster::rule((MAP_MENU.0 - 2.0 * PAD) * s, 2.0 * s)),
-            rule: self.put(old.map(|p| p.rule), &raster::rule((MENU.0 - 2.0 * PAD) * s, 2.0 * s)),
-            toast: self.put(old.map(|p| p.toast), &raster::toast(TOAST.0 * s, TOAST.1 * s, s)),
-            on: self.put(old.map(|p| p.on), &raster::dot(13.0 * s, GULF)),
-            off: self.put(old.map(|p| p.off), &raster::dot(13.0 * s, SUNSET)),
-            wordmark: match old { Some(p) => p.wordmark, None => self.put(None, &word) },
+            menu: self.hook.put(old.map(|p| p.menu), &raster::menu(MENU.0 * s, MENU.1 * s, HEADER * s, s)),
+            map_menu: self.hook.put(old.map(|p| p.map_menu), &raster::menu(MAP_MENU.0 * s, MAP_MENU.1 * s, HEADER * s, s)),
+            bar: self.hook.put(old.map(|p| p.bar), &raster::bar((MENU.0 - PAD) * s, LINE * s, s)),
+            map_bar: self.hook.put(old.map(|p| p.map_bar), &raster::bar((MAP_MENU.0 - PAD) * s, MAP_LINE * s, s)),
+            cell: self.hook.put(old.map(|p| p.cell), &raster::bar(COLUMN * s, MAP_LINE * s, s)),
+            map_rule: self.hook.put(old.map(|p| p.map_rule), &raster::rule((MAP_MENU.0 - 2.0 * PAD) * s, 2.0 * s)),
+            rule: self.hook.put(old.map(|p| p.rule), &raster::rule((MENU.0 - 2.0 * PAD) * s, 2.0 * s)),
+            toast: self.hook.put(old.map(|p| p.toast), &raster::toast(TOAST.0 * s, TOAST.1 * s, s)),
+            on: self.hook.put(old.map(|p| p.on), &raster::dot(13.0 * s, GULF)),
+            off: self.hook.put(old.map(|p| p.off), &raster::dot(13.0 * s, SUNSET)),
+            wordmark: match old { Some(p) => p.wordmark, None => self.hook.put(None, &word) },
         });
     }
 
@@ -431,15 +323,14 @@ impl Screen {
     fn image(&self, id: i32, x: f32, y: f32, w: f32, h: f32, opacity: f32) {
         if id >= 0 {
             let wide = 1080.0 * self.size.0 as f32 / self.size.1 as f32;
-            (self.hook.image)(id, x / wide, y / 1080.0, w / wide, h / 1080.0, opacity);
+            self.hook.image(id, x / wide, y / 1080.0, w / wide, h / 1080.0, opacity);
         }
     }
 
     fn text(&self, text: &str, at: (f32, f32), size: f32, rgba: u32, align: i32, font: i32, opacity: f32) {
-        let Ok(text) = CString::new(text) else { return };
         let wide = 1080.0 * self.size.0 as f32 / self.size.1 as f32;
         let alpha = ((rgba & 0xFF) as f32 * opacity) as u32;
-        (self.hook.text)(text.as_ptr(), at.0 / wide, at.1 / 1080.0, size / 1080.0, rgba & !0xFF | alpha, align, font);
+        self.hook.text(text, at.0 / wide, at.1 / 1080.0, size / 1080.0, rgba & !0xFF | alpha, align, font);
     }
 
     fn draw(&mut self) {
@@ -470,12 +361,12 @@ impl Screen {
         if self.map {
             return self.draw_map_page(p, x, y);
         }
-        let connected = server::page_seen().is_some_and(|t| t.elapsed() < CONNECTED);
+        let connected = connected();
         let state = if connected { self.t("Connecté à Leonida Tracker", "Connected to Leonida Tracker") } else { self.t("En attente de Leonida Tracker", "Waiting for Leonida Tracker") };
         let since = lock(&NEW).1.map(|t| t.elapsed().as_secs() / 60);
         let detail = match since {
             _ if !connected => self.t("Sur le site, clique sur « Connecter le jeu ».", "On the site, click “Connect the game”.").to_owned(),
-            None => self.t("Tes objets s’ajoutent quand le jeu sauvegarde.", "Your items are added when the game saves.").to_owned(),
+            None => self.t("Tes objets s’ajoutent pendant que tu joues.", "Your items are added while you play.").to_owned(),
             Some(0) => self.t("Dernier objet ajouté à l’instant.", "Last item added just now.").to_owned(),
             Some(n) => format!("{} {n} min{}", self.t("Dernier objet ajouté il y a", "Last item added"), self.t(".", " ago.")),
         };
@@ -486,14 +377,14 @@ impl Screen {
 
         let lines = [
             (self.t("Notifications", "Notifications"), if self.settings.notifications { self.t("Activées", "On") } else { self.t("Désactivées", "Off") }),
-            (self.t("Repères sur les cartes", "Markers on the maps"), if self.markers.is_none() { self.t("ViceHook trop ancien", "ViceHook is too old") } else if self.settings.on_menu | self.settings.on_minimap != 0 { self.t("Activés  ›", "On  ›") } else { self.t("Désactivés  ›", "Off  ›") }),
+            (self.t("Repères sur les cartes", "Markers on the maps"), if self.markers.is_none() { self.t(NO_MARKERS.0, NO_MARKERS.1) } else if self.settings.on_menu | self.settings.on_minimap != 0 { self.t("Activés  ›", "On  ›") } else { self.t("Désactivés  ›", "Off  ›") }),
             (self.t("Langue", "Language"), self.t("Français", "English")),
             (self.t("Ouvrir Leonida Tracker", "Open Leonida Tracker"), ""),
         ];
         for (i, (name, value)) in lines.into_iter().enumerate() {
             self.line(p.bar, i, (x, y), name, value);
         }
-        let key = key_name(self.settings.key);
+        let key = self.hook.key_name(&self.settings);
         let help = if self.french() { format!("Flèches : choisir    Entrée : valider    {key} : fermer") } else { format!("Arrows: choose    Enter: select    {key}: close") };
         self.text(&help, (x + PAD, y + MENU.1 - 32.0), 15.0, DIM, 0, PLAIN, 1.0);
     }
@@ -580,14 +471,4 @@ impl Screen {
         let keys = if chosen { self.t("Gauche et droite : changer le nombre    Retour : menu", "Left and right: change the number    Backspace: menu") } else { self.t("Flèches : choisir    Entrée : oui ou non    Retour : menu", "Arrows: choose    Enter: yes or no    Backspace: menu") };
         self.text(keys, (x + PAD, y + MAP_MENU.1 - 32.0), 15.0, DIM, 0, PLAIN, 1.0);
     }
-}
-
-/// In the browser of the player. On a thread of its own: Windows can take a moment.
-fn open_site() {
-    let _ = std::thread::Builder::new().name("leonida-link".into()).spawn(|| {
-        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let (verb, site) = (wide("open"), wide(SITE));
-        // SAFETY: both end with a zero. 1 shows the window as usual.
-        unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), site.as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
-    });
 }

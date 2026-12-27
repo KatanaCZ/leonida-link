@@ -242,11 +242,16 @@ fn group(places: &[Place], side: f32) -> Vec<Mark> {
     let one = |g: Vec<Place>| {
         let n = g.len() as f32;
         let (x, y) = (g.iter().map(|p| p.x).sum::<f32>() / n, g.iter().map(|p| p.y).sum::<f32>() / n);
-        let far = |p: &Place| (p.x - x).hypot(p.y - y);
-        let place = g.iter().copied().min_by(|a, b| far(a).total_cmp(&far(b)))?;
+        let off = |p: &Place| far(p.x - x, p.y - y);
+        let place = g.iter().copied().min_by(|a, b| off(a).total_cmp(&off(b)))?;
         Some(Mark { place, menu_only: true, several: g.len() > 1 })
     };
     squares.into_values().filter_map(one).collect()
+}
+
+/// How far that is. Not `hypot`: a Linux with a C library older than 2.35 would not load the mod.
+pub fn far(x: f32, y: f32) -> f32 {
+    (x * x + y * y).sqrt()
 }
 
 /// The hash the game gives to a name.

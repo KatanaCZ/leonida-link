@@ -1,10 +1,27 @@
 //! The pictures of the in-game menu, drawn in memory in the colours of Leonida Tracker: premultiplied BGRA, as ViceHook
-//! wants them (0xAARRGGBB).
+//! wants them (0xAARRGGBB). `rgba` gives them as PengVIn wants them.
+
+use crate::places::far;
 
 pub struct Picture {
     pub width: usize,
     pub height: usize,
     pub pixels: Vec<u32>,
+}
+
+impl Picture {
+    /// Red, green, blue, then alpha, a byte each, not premultiplied.
+    #[cfg(any(test, target_os = "linux"))]
+    pub fn rgba(&self) -> Vec<u8> {
+        self.pixels
+            .iter()
+            .flat_map(|p| {
+                let a = p >> 24;
+                let plain = |c: u32| ((c & 255) * 255 + a / 2).checked_div(a).unwrap_or(0).min(255) as u8;
+                [plain(p >> 16), plain(p >> 8), plain(*p), a as u8]
+            })
+            .collect()
+    }
 }
 
 type Colour = [f32; 3];
@@ -36,12 +53,12 @@ fn pack(colour: Colour, alpha: f32) -> u32 {
 fn inside(x: f32, y: f32, w: f32, h: f32, radius: f32) -> f32 {
     let dx = (x - w / 2.0).abs() - (w / 2.0 - radius);
     let dy = (y - h / 2.0).abs() - (h / 2.0 - radius);
-    let far = dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - radius;
-    (0.5 - far).clamp(0.0, 1.0)
+    let edge = far(dx.max(0.0), dy.max(0.0)) + dx.max(dy).min(0.0) - radius;
+    (0.5 - edge).clamp(0.0, 1.0)
 }
 
 fn disc(x: f32, y: f32, cx: f32, cy: f32, radius: f32) -> f32 {
-    (0.5 + radius - (x - cx).hypot(y - cy)).clamp(0.0, 1.0)
+    (0.5 + radius - far(x - cx, y - cy)).clamp(0.0, 1.0)
 }
 
 fn paint(width: f32, height: f32, pixel: impl Fn(f32, f32) -> u32) -> Picture {
@@ -100,6 +117,12 @@ pub fn rule(w: f32, h: f32) -> Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_colours() {
+        let p = Picture { width: 4, height: 1, pixels: vec![0, 0xFF11_2233, 0x8040_2000, 0x0101_0100] };
+        assert_eq!(p.rgba(), [0, 0, 0, 0, 0x11, 0x22, 0x33, 255, 128, 64, 0, 128, 255, 255, 0, 1]);
+    }
 
     #[test]
     fn corners_are_clear_and_colours_stay_premultiplied() {

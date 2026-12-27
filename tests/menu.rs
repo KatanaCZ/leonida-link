@@ -49,6 +49,9 @@ impl Game {
     fn still(&self, still: bool) {
         unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(i32)>(self.function("testStill"))(still as i32) };
     }
+    fn item(&self, item: u32, has: bool) {
+        unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(u32, i32)>(self.function("testItem"))(item, has as i32) };
+    }
     fn refused(&self) -> u32 {
         unsafe { std::mem::transmute::<*mut c_void, extern "C" fn() -> u32>(self.function("testRefused"))() }
     }
@@ -165,6 +168,7 @@ fn menu_and_notification() {
     assert!(file.contains("menu_key = F8\r\nnotifications = off\r\nlanguage = en\r\n"), "{file}");
 
     markers(&game, &dir);
+    finds(&game, &dir);
 
     // ViceHook loads the plugins again: this copy lets go of the port
     unsafe { std::mem::transmute::<*mut c_void, extern "C" fn()>(game.function("testReload"))() };
@@ -173,6 +177,30 @@ fn menu_and_notification() {
         assert!(start.elapsed() < Duration::from_secs(5), "the port is still taken");
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// What the player picks up reaches the page before the game saves.
+fn finds(game: &Game, dir: &Path) {
+    let found = |since: &str| {
+        let answer = get(&format!("/v1/found?since={since}"));
+        assert_eq!(answer.status, 200, "nothing came after {since}");
+        let text = String::from_utf8(answer.body).unwrap();
+        (key(&text), text.split_once(r#""found":"#).unwrap().1.trim_end_matches('}').to_owned())
+    };
+    game.item(10, true);
+    let list = format!("leonida-watch 1\n{}\n", (1..=100).map(|i| format!("{i:08x} ")).collect::<String>());
+    assert_eq!(post("/v1/watch", &list), 204);
+    assert_eq!(std::fs::read_to_string(dir.join("leonida-watch.txt")).unwrap(), list);
+    assert_eq!(found(""), ("0000000000000000".to_owned(), "[]".to_owned()));
+    std::thread::sleep(Duration::from_millis(3500)); // in the world for a while, and all the items asked once
+    game.item(31, true);
+    let (first, items) = found("0000000000000000");
+    assert_eq!(items, r#"["0000001f"]"#);
+    game.item(32, true);
+    let (second, items) = found(&first);
+    assert_eq!(items, r#"["0000001f","00000020"]"#);
+    game.item(32, false);
+    assert_eq!(found(&second).1, "[]", "an older save was loaded");
 }
 
 fn markers(game: &Game, dir: &Path) {

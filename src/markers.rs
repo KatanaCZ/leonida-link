@@ -1,15 +1,17 @@
 //! The markers on the two maps of the game: every place left on the map of the pause menu, the nearest on the minimap. The game draws
-//! them. This is the only part of the mod that calls functions of the game, and only while the player has it switched on:
-//! it reads where they stand, and puts or removes markers. Nothing of it goes in the save.
+//! them. This is the only part of the mod that changes something in the game, and only while the player has it switched on: it
+//! puts or removes markers. Nothing of it goes in the save.
 
 use std::collections::HashSet;
-use std::ffi::{c_char, c_void, CStr, CString};
+use std::ffi::{CStr, CString};
 use std::time::{Duration, Instant};
 
-use crate::ingame::{log, vicehook};
+use crate::host::{log, Calls};
 use crate::places::{self, joaat, Maps, Mark, Place, ITEMS};
 
 const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
+/// The game's count for one item. Its use was found by LeonidaInteractiveMap and Leonida-Map-Tracker, by Dimouch (MIT).
+const COLLECTABLE_GET_NUM_FOUND: u64 = 0xB2C3_7E96_07C2_C225;
 const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
 const BLIP_ADD_MODIFIER: u64 = 0x40E9_21D0_99D2_C9B5;
 /// Drawn on the map of the pause menu, not on the minimap.
@@ -37,103 +39,29 @@ const TOO_FEW: usize = 64;
 /// The most markers when the pool cannot be read, on another build of the game.
 const BLIND: usize = 100;
 /// The instruction of the game that names the pool, and where its address is in it. Found by VISE and ViceHook (MIT).
-const POOL: &CStr = c"4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B";
-const POOL_ENTRY: u32 = 0x150;
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Vector3 {
-    x: f32,
-    y: f32,
-    z: f32,
-    w: f32,
-}
+pub const POOL: &CStr = c"4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B";
+pub const POOL_ENTRY: u32 = 0x150;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, PartialEq)]
-struct Info {
-    style: u32,
-    sprite: u32,
-    category: u32,
-    scale: f32,
+pub struct Info {
+    pub style: u32,
+    pub sprite: u32,
+    pub category: u32,
+    pub scale: f32,
 }
 
-/// The functions of ViceHook used here (sdk/inc/main.h of ViceHook 0.16.0).
-struct Calls {
-    init: extern "C" fn(u64),
-    push: extern "C" fn(u64),
-    call: extern "C" fn() -> *mut u64,
-    exists: extern "C" fn(u64) -> i32,
-    add: extern "C" fn(Vector3, u32) -> i32,
-    remove: extern "C" fn(i32) -> i32,
-    name: extern "C" fn(i32, u32) -> i32,
-    sprite: extern "C" fn(i32, u32) -> i32,
-    colour: extern "C" fn(i32, u32) -> i32,
-    info: extern "C" fn(i32, *mut Info) -> i32,
-    label: extern "C" fn(u32, *const c_char) -> i32,
-    read: extern "C" fn(*const c_void, *mut c_void, usize) -> i32,
-    /// Where the game keeps the address of the pool of its markers. 0: not found.
-    pool: usize,
-}
-
+/// The rest is in `host`: what calls the game.
 impl Calls {
-    fn find() -> Option<Self> {
-        // SAFETY: each type is the one ViceHook's header gives for that name; on x64 there is one calling convention.
-        macro_rules! get {
-            ($name:literal) => { unsafe { std::mem::transmute(vicehook($name)?) } };
-        }
-        let find: extern "C" fn(*const c_char, *mut i32) -> *const u8 = get!(c"patternFind");
-        let mut calls = Calls {
-            init: get!(c"nativeInit"),
-            push: get!(c"nativePush64"),
-            call: get!(c"nativeCall"),
-            exists: get!(c"nativeExists"),
-            add: get!(c"mapMarkerAdd"),
-            remove: get!(c"mapMarkerRemove"),
-            name: get!(c"mapMarkerName"),
-            sprite: get!(c"mapMarkerSprite"),
-            colour: get!(c"mapMarkerColour"),
-            info: get!(c"mapMarkerInfo"),
-            label: get!(c"textLabelSet"),
-            read: get!(c"memRead"),
-            pool: 0,
-        };
-        let mut found = 0;
-        let at = find(POOL.as_ptr(), &mut found) as usize;
-        if at != 0 && found == 1 {
-            // The address is relative to the end of the instruction, 7 bytes long
-            calls.pool = calls.value::<i32>(at + 3).map_or(0, |far| (at + 7).wrapping_add_signed(far as isize));
-        }
-        Some(calls)
-    }
-
-    /// A number in the memory of the game. ViceHook checks the address.
-    fn value<T: Copy + Default>(&self, at: usize) -> Option<T> {
-        let mut out = T::default();
-        ((self.read)(at as *const c_void, (&raw mut out).cast(), size_of::<T>()) != 0).then_some(out)
-    }
-
     /// The markers of the game, the mod's included, and how many it can have.
     fn used(&self) -> Option<(usize, usize)> {
-        let pool = self.value::<u64>((self.pool != 0).then_some(self.pool)?)? as usize;
+        let pool = self.value::<u64>(self.pool()?)? as usize;
         let [entry, size, used] = self.value::<[u32; 3]>(pool.checked_add(8)?)?;
         (entry == POOL_ENTRY && used <= size && size < 20_000).then_some((used as usize, size as usize))
     }
 
-    /// The first two cells of the answer. Only on the script's own thread.
-    fn native(&self, id: u64, cells: &[u64]) -> Option<[u64; 2]> {
-        if (self.exists)(id) == 0 {
-            return None;
-        }
-        (self.init)(id);
-        cells.iter().for_each(|c| (self.push)(*c));
-        let out = (self.call)();
-        // SAFETY: ViceHook gives 16 cells, which stay until the next call.
-        (!out.is_null()).then(|| unsafe { [*out, *out.add(1)] })
-    }
-
     /// Where the player stands. None while the game loads.
-    fn player(&self) -> Option<(f32, f32)> {
+    pub fn player(&self) -> Option<(f32, f32)> {
         let ped = self.native(PLAYER_PED_ID, &[])?;
         if ped == [0, 0] {
             return None;
@@ -143,14 +71,14 @@ impl Calls {
         (x.is_finite() && y.is_finite() && (x, y) != (0.0, 0.0)).then_some((x, y))
     }
 
+    /// The player has found this item.
+    pub fn found(&self, item: u32) -> bool {
+        self.native(COLLECTABLE_GET_NUM_FOUND, &[item as u64]).is_some_and(|out| out[0] as i32 > 0)
+    }
+
     /// False when the game did not take it.
     fn modify(&self, id: i32, modifier: u32) -> bool {
         self.native(BLIP_ADD_MODIFIER, &[id as u32 as u64, modifier as u64]).is_some_and(|out| out[0] as u8 != 0)
-    }
-
-    fn info(&self, id: i32) -> Option<Info> {
-        let mut info = Info::default();
-        ((self.info)(id, &mut info) != 0).then_some(info)
     }
 }
 
@@ -191,7 +119,7 @@ impl Choice {
 }
 
 pub struct Markers {
-    calls: Calls,
+    pub calls: Calls,
     choice: Choice,
     left: Vec<Place>,
     wanted: Vec<Mark>,
@@ -215,7 +143,7 @@ pub struct Markers {
 }
 
 impl Markers {
-    /// None: this ViceHook is too old for them.
+    /// None: the host cannot put any.
     pub fn new() -> Option<Self> {
         let choice = Choice { maps: Maps { menu: 0, mini: 0, around: 0 }, french: false };
         Some(Markers { calls: Calls::find()?, choice, left: Vec::new(), wanted: Vec::new(), wanted_spots: HashSet::new(), placed: Vec::new(), settled: true, at: None, looked: None, dirty: false, room: 0, refused: None, rest: None, said: false, away: None, last_frame: Instant::now(), frames: 0 })
@@ -290,7 +218,7 @@ impl Markers {
             let more = if french { "plusieurs ici" } else { "several here" };
             for (several, text) in [(false, name.to_owned()), (true, format!("{name} ({more})"))] {
                 if let Ok(text) = CString::new(text) {
-                    (self.calls.label)(label(item.id, several), text.as_ptr());
+                    self.calls.label(label(item.id, several), &text);
                 }
             }
         }
@@ -301,7 +229,7 @@ impl Markers {
         self.notice_a_loaded_game();
         self.measure();
         self.looked = Some(Instant::now());
-        if self.dirty || self.at.is_none_or(|b| (b.0 - at.0).hypot(b.1 - at.1) > MOVED) {
+        if self.dirty || self.at.is_none_or(|b| places::far(b.0 - at.0, b.1 - at.1) > MOVED) {
             self.want(places::choose(&self.left, &self.choice.maps, at, self.room));
             self.at = Some(at);
             self.dirty = false;
@@ -349,7 +277,7 @@ impl Markers {
                     m.was = now;
                     true
                 }
-                (None, None) => calls.used().is_none(), // on another build of the game, ViceHook cannot tell
+                (None, None) => calls.used().is_none(), // on another build of the game, the host cannot tell
                 (Some(_), None) => false,
                 (Some(was), Some(now)) => was.style == now.style || was.sprite == now.sprite,
             }
@@ -371,7 +299,7 @@ impl Markers {
             }
             tries += 1;
             // One the game keeps stays in the list, to try again: forgotten, it would stay on the map for good
-            if (self.calls.remove)(self.placed[i].id) != 0 || self.calls.info(self.placed[i].id).is_none() {
+            if self.calls.remove(self.placed[i].id) || self.calls.info(self.placed[i].id).is_none() {
                 self.placed.swap_remove(i);
             } else {
                 let last = self.placed.len() - 1;
@@ -397,21 +325,21 @@ impl Markers {
             }
             let Mark { place, menu_only, several } = want;
             let item = &ITEMS[place.item as usize];
-            let id = (self.calls.add)(Vector3 { x: place.x, y: place.y, z: 0.0, w: 0.0 }, STYLE);
+            let id = self.calls.add((place.x, place.y), STYLE);
             if id == 0 {
                 self.refused();
                 return false;
             }
             self.placed.push(Marker { spot: spot(&want), id, since: Instant::now(), was: None });
-            (self.calls.sprite)(id, item.icon);
+            self.calls.sprite(id, item.icon);
             if menu_only {
                 if !self.calls.modify(id, MENU_ONLY) && !std::mem::replace(&mut self.said, true) {
                     log(c"Leonida Link: this game does not keep markers off the minimap");
                 }
                 self.calls.modify(id, FROM_AFAR);
             }
-            (self.calls.colour)(id, item.colour);
-            (self.calls.name)(id, label(item.id, several));
+            self.calls.colour(id, item.colour);
+            self.calls.name(id, label(item.id, several));
         }
         none
     }

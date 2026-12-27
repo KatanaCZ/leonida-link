@@ -73,6 +73,13 @@ fn answers_the_tracker_only_and_follows_the_save() {
     assert_eq!(post("/v1/places", "leonida-places 1\ncards 1,2\n"), 204);
     assert_eq!(post("/v1/places", "cards 1,2\n"), 400);
     assert_eq!(post("/v1/places", &format!("leonida-places 1\n{}", " ".repeat(300_000))), 400);
+    // The items followed, and the finds: at once for a page that has no list, else when there is one
+    assert_eq!(ask("POST", "/v1/watch", "https://evil.example", "127.0.0.1:47621").unwrap().status, 403);
+    assert_eq!(ask("GET", "/v1/found", "https://evil.example", "127.0.0.1:47621").unwrap().status, 403);
+    assert_eq!(post("/v1/watch", "leonida-watch 1\n3a2885ac e2e7de31\n"), 204);
+    assert_eq!(post("/v1/watch", "3a2885ac\n"), 400);
+    let none = get("/v1/found?since=");
+    assert_eq!((none.status, String::from_utf8(none.body).unwrap().as_str()), (200, r#"{"key":"0000000000000000","found":[]}"#));
     assert_eq!(get("/../../etc/passwd").status, 404);
     let asked = ask("OPTIONS", "/v1/save", SITE, "127.0.0.1:47621").unwrap();
     assert!(asked.status == 204 && asked.head.contains("Access-Control-Allow-Private-Network: true"));
