@@ -1,0 +1,54 @@
+# Sends each new release to its page on GTA6Modding. From the site's own file, with two changes: only the Windows ZIP is
+# sent (the site takes one file per version), and a release that is already out can be sent by hand (Run workflow).
+name: GTA6Modding
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to send, for example v1.3.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  gta6modding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Get the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "leonida-link-vicehook-*.zip" --dir mod
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+
+      - name: Send it
+        env:
+          KEY: ${{ secrets.GTA6MODDING_CLE }}
+        run: |
+          ZIP=$(ls mod/*.zip)
+          API=https://gta6modding.net/api/mods/publier
+          cp "$ZIP" envoi.zip
+          curl -sS -o answer.json -w '%{http_code}\n' -A "GTA6Modding-Publication/1.0" -H "Authorization: Bearer $KEY" \
+            --form-string "version=$TAG" --form-string "nom=$(basename "$ZIP")" \
+            -F "notes=<notes.md" -F "fichier=@envoi.zip;type=application/zip" "$API"
+          ID=$(jq -r '.id // empty' answer.json 2>/dev/null || true)
+          if [ -z "$ID" ]; then
+            echo "::error::$(jq -r '.erreur // "Refused"' answer.json 2>/dev/null || echo 'No answer from the site')"
+            exit 1
+          fi
+          echo "Sent. Virus check in progress..."
+          for i in $(seq 1 60); do
+            sleep 10
+            curl -sS -o state.json -A "GTA6Modding-Publication/1.0" -H "Authorization: Bearer $KEY" "$API/$ID" || continue
+            STATE=$(jq -r '.etat // empty' state.json 2>/dev/null || true)
+            if [ "$STATE" = publie ]; then echo "$TAG is online on GTA6Modding."; exit 0; fi
+            if [ "$STATE" = refuse ]; then echo "::error::$(jq -r .message state.json)"; exit 1; fi
+          done
+          echo "::warning::The check takes longer than expected. Look at the mod's page in a few minutes."
