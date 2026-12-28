@@ -41,7 +41,7 @@ Le site te guide aussi pas à pas : clique sur **Connecter le jeu**, en haut de 
 
 ### Windows
 
-1. Installe [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest), si tu ne l’as pas déjà.
+1. Installe le dernier [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) (**0.35.0 ou plus récent**), même si ton lanceur ou ton portage en fournit un : c’est souvent une version plus ancienne. Remplace le `ViceHook.dll` du dossier `mods`.
 2. Télécharge [leonida-link-vicehook-1.4.1.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.1.zip).
 3. Ferme le jeu et copie `LeonidaLink.asi` à côté de `ViceHook.dll`, dans le dossier `mods`.
 4. Lance le jeu.
@@ -89,7 +89,7 @@ Les cartes du jeu peuvent montrer ce qu’il te reste à trouver ou à faire : c
 
 Les repères sont désactivés au départ. La liste vient de Leonida Tracker : connecte la page une fois. Un repère disparaît quand la page affiche l’objet comme trouvé.
 
-Sous Windows, les repères demandent ViceHook 0.16.0 ou plus récent.
+Sous Windows, les repères demandent ViceHook 0.35.0 ou plus récent. Avec une version plus ancienne, ils peuvent perdre leurs couleurs, faire saccader le jeu ou ne pas marcher du tout.
 
 ### Les notifications
 
@@ -145,7 +145,7 @@ Leonida Link 1.4.1: ready on 127.0.0.1:47621
 <summary><b>Pas de menu dans le jeu</b></summary>
 <br>
 
-- **Windows** : le menu demande ViceHook 0.16.0 ou plus récent. Si un autre mod utilise `F8`, choisis une autre touche dans `leonida-link.ini`.
+- **Windows** : vérifie que `LeonidaLink.asi` est dans le dossier `mods` de la version que tu lances : après une mise à jour du portage, il peut manquer. La première ligne de `ViceHook.log` donne ta version de ViceHook : il faut la 0.35.0 ou plus récente. Si un autre mod utilise `F8`, choisis une autre touche dans `leonida-link.ini`.
 - **Linux** : le menu demande Leonida Link 1.3.0 ou plus récent. Si un autre mod utilise `F8`, choisis une autre touche dans les paramètres du jeu, **PengVIn** puis **Mods**.
 
 </details>

@@ -3,7 +3,7 @@ https://trackleonida.pages.dev
 
 FRANCAIS
 
-Windows (il faut ViceHook : https://github.com/0x000NULL/vicehook/releases/latest)
+Windows (il faut le dernier ViceHook, 0.35.0 ou plus récent : https://github.com/0x000NULL/vicehook/releases/latest)
   1. Ferme le jeu.
   2. Copie LeonidaLink.asi dans le dossier mods, à côté de ViceHook.dll.
   3. Lance le jeu.
@@ -30,7 +30,7 @@ de ton dossier saves sur la première ligne, puis relance le jeu.
 
 ENGLISH
 
-Windows (you need ViceHook: https://github.com/0x000NULL/vicehook/releases/latest)
+Windows (you need the latest ViceHook, 0.35.0 or newer: https://github.com/0x000NULL/vicehook/releases/latest)
   1. Close the game.
   2. Copy LeonidaLink.asi to the mods folder, next to ViceHook.dll.
   3. Start the game.

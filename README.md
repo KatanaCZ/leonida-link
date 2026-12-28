@@ -41,7 +41,7 @@ The site also guides you step by step: click **Connect the game**, at the top of
 
 ### Windows
 
-1. Install [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) if you don't have it yet.
+1. Install the latest [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) (**0.35.0 or newer**), even if your launcher or port came with one: it is often an older version. Replace the `ViceHook.dll` in the `mods` folder.
 2. Download [leonida-link-vicehook-1.4.1.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.1.zip).
 3. Close the game and copy `LeonidaLink.asi` next to `ViceHook.dll`, in the `mods` folder.
 4. Start the game.
@@ -89,7 +89,7 @@ The game's own maps can show what you have left to find or do: cards, magazines,
 
 The markers are off until you turn them on. The list comes from Leonida Tracker, so connect the page once. A marker goes away when the page shows the item as found.
 
-On Windows, the markers need ViceHook 0.16.0 or newer.
+On Windows, the markers need ViceHook 0.35.0 or newer. With an older one they can lose their colors, make the game stutter, or not work at all.
 
 ### Notifications
 
@@ -145,7 +145,7 @@ Leonida Link 1.4.1: ready on 127.0.0.1:47621
 <summary><b>No menu in the game</b></summary>
 <br>
 
-- **Windows**: the menu needs ViceHook 0.16.0 or newer. If another mod uses `F8`, choose another key in `leonida-link.ini`.
+- **Windows**: check that `LeonidaLink.asi` is in the `mods` folder of the version you play: after an update of the game's port, it may be missing. The first line of `ViceHook.log` gives your ViceHook version: it must be 0.35.0 or newer. If another mod uses `F8`, choose another key in `leonida-link.ini`.
 - **Linux**: the menu needs Leonida Link 1.3.0 or newer. If another mod uses `F8`, choose another key in the game's settings, **PengVIn** then **Mods**.
 
 </details>
