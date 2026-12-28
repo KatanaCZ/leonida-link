@@ -1,0 +1,46 @@
+# The feedback window of Leonida Tracker fills in version, system and browser through the address: keep these ids.
+name: Bug report / Signaler un bug
+description: Something doesn't work with Leonida Link or Leonida Tracker
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Write in English or in French. / Écris en français ou en anglais.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens? / Que se passe-t-il ?
+      description: What you did, what you expected, and what you got instead. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: port
+    attributes:
+      label: PC port and its version / Port PC et sa version
+      placeholder: VIctory Bogdy, PengVIn...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Leonida Link version / Version de Leonida Link
+      description: 'It is in the log. Example: "Leonida Link 1.4.0: ready".'
+      placeholder: 1.4.0
+  - type: input
+    id: system
+    attributes:
+      label: System / Système
+      placeholder: Windows 11, SteamOS...
+  - type: input
+    id: browser
+    attributes:
+      label: Browser / Navigateur
+      placeholder: Firefox 140
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / Journal
+      description: |
+        In the mods folder: the lines with "Leonida Link" of `ViceHook.log` (Windows) or `.pengvin/logs/leonida-link.log` (Linux).
+        This report is public: remove your name if it appears in a folder path.
+      render: text
