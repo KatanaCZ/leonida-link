@@ -102,15 +102,17 @@ static void block_key(uintptr_t ctx, uint8_t vk) { assert(ctx == 11 && vk); kept
 static void block_title(uintptr_t ctx, uint32_t mask) { assert(ctx == 12); kept_title |= mask; }
 static void set_pad_keys(uintptr_t ctx, bool on) { assert(ctx == 11); pad_keys = on; }
 
-/* The game: its code, with the two places the mod looks for, and the pool of its markers */
+/* The game: its code, with the three places the mod looks for, the pool of its markers, and that of what its scripts hold,
+   where each marker takes a place too */
 #define ROOM 400u
 #define RECORD 0x150u
 #define ANY_TABLE 0xFFFFFFFEA5B67FD4ull
 static struct {
     uint8_t code[0x3000];
-    uint64_t pool_at;
+    uint64_t pool_at, resources_at;
 } image;
-static struct { uint64_t entries; uint32_t entry, size, used; } pool;
+static struct { uint64_t entries; uint32_t entry, size, used; } pool, resources = {0, 0x50, 5000, 0};
+static uint32_t held; /* by the scripts, besides markers */
 static uint8_t records[ROOM][RECORD];
 static struct { uint64_t head; uint32_t hash; } sprites[ROOM];
 static struct { float x, y; uint32_t label, colour; bool menu_only; } marks[ROOM];
@@ -134,13 +136,17 @@ static lookup_t lookup = game_lookup;
 
 static void make_game(void) {
     static const uint8_t pool_code[] = {0x4C, 0x8B, 0x35, 0, 0, 0, 0, 0x49, 0x8B, 0x56, 0x28, 0x89, 0xD9, 0x49, 0x8B, 0x3E, 0x81, 0xE1, 0xFF, 0xFF, 0xFF, 0x00, 0x8B};
+    static const uint8_t resources_code[] = {0x48, 0x8B, 0x05, 0, 0, 0, 0, 0x8B, 0x48, 0x0C, 0x3B, 0x48, 0x10, 0x75, 0x05, 0x45, 0x31, 0xFF, 0xEB, 0x11};
     static const uint8_t text_code[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x78, 0xC5, 0xF9, 0x7F, 0x74, 0x24, 0x60, 0x4C, 0x89};
     memcpy(image.code + 0x1234, pool_code, sizeof pool_code);
     int32_t far = (int32_t)((uint8_t *)&image.pool_at - (image.code + 0x1234 + 7));
     memcpy(image.code + 0x1234 + 3, &far, 4);
+    memcpy(image.code + 0x1ABC, resources_code, sizeof resources_code);
+    far = (int32_t)((uint8_t *)&image.resources_at - (image.code + 0x1ABC + 7));
+    memcpy(image.code + 0x1ABC + 3, &far, 4);
     memcpy(image.code + 0x2345, text_code, sizeof text_code);
     pool.entries = (uint64_t)(uintptr_t)records, pool.entry = RECORD, pool.size = ROOM;
-    image.pool_at = (uint64_t)(uintptr_t)&pool;
+    image.pool_at = (uint64_t)(uintptr_t)&pool, image.resources_at = (uint64_t)(uintptr_t)&resources;
 }
 
 static size_t find_pattern_all(uintptr_t ctx, uintptr_t start, size_t len, pengvin_utf8_t pattern, uintptr_t *out, size_t cap) {
@@ -167,6 +173,7 @@ static bool install_detour(uintptr_t ctx, uintptr_t target, const uint8_t *expec
 }
 static bool mem_read(uintptr_t at, uint8_t *out, size_t len) {
     struct iovec to = {out, len}, from = {(void *)at, len};
+    resources.used = held + pool.used;
     return process_vm_readv(getpid(), &to, 1, &from, 1, 0) == (ssize_t)len;
 }
 
@@ -188,7 +195,7 @@ static bool native_invoke(uint64_t hash, const uint64_t *a, size_t n, uint64_t *
         uint32_t slot = 0, style = (uint32_t)a[0];
         assert(n == 3 && style == joaat("blip_style_pickup_object") && a[2] == 0);
         while (slot < ROOM && *(uint32_t *)(records[slot] + 0x140)) slot++;
-        assert(slot < ROOM); /* the real game can crash */
+        assert(slot < ROOM && held + pool.used < resources.size); /* the real game can crash */
         uint32_t id = slot << 8 | (++generation & 0x7F) | 0x80;
         memset(records[slot], 0, RECORD), memset(&marks[slot], 0, sizeof marks[slot]);
         memcpy(records[slot] + 0x140, &id, 4), memcpy(records[slot] + 0x88, &style, 4);
@@ -366,6 +373,7 @@ int main(int argc, char **argv) {
             else if (sscanf(line, "lose %x", &item) == 1) { for (int i = 0; i < 64; i++) if (owned[i] == item) owned[i] = 0; }
             else if (sscanf(line, "ready %d", &n) == 1) player_ready = n;
             else if (sscanf(line, "letters %d", &n) == 1) letters = n;
+            else if (sscanf(line, "held %d", &n) == 1) held = (uint32_t)n;
             else if (sscanf(line, "run %d", &n) == 1) running = n;
             else if (sscanf(line, "drop %d", &n) == 1) { /* another save: the game drops its markers */
                 for (uint32_t i = 0; i < ROOM; i++) if (record(*(uint32_t *)(records[i] + 0x140))) memset(records[i], 0, RECORD), pool.used--;

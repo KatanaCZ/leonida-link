@@ -113,17 +113,28 @@ struct Pool {
 static mut POOL: Pool = Pool { entries: 0, entry: 0x150, size: 400, used: 0 };
 static mut POOL_AT: u64 = 0;
 static mut CODE: [u8; 7] = [0x4C, 0x8B, 0x35, 0, 0, 0, 0];
+/// Each marker takes a place in this one too, as in the real game: that of what the scripts hold.
+static mut RESOURCES: Pool = Pool { entries: 0, entry: 0x50, size: 5000, used: 0 };
+static mut RESOURCES_AT: u64 = 0;
+static mut RESOURCES_CODE: [u8; 7] = [0x48, 0x8B, 0x05, 0, 0, 0, 0];
+/// What the scripts hold besides markers.
+static mut HELD: u32 = 0;
 /// The markers of the game itself, but for the one of testPlayer.
 static mut OTHERS: u32 = 0;
 static REFUSED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// `mov r14, [POOL_AT]`, as in the game.
+/// `mov r14, [POOL_AT]` or `mov rax, [RESOURCES_AT]`, as in the game.
 #[no_mangle]
 pub unsafe extern "C" fn patternFind(pattern: *const c_char, count: *mut i32) -> *const u8 {
-    assert!(CStr::from_ptr(pattern).to_str().unwrap().starts_with("4C 8B 35 ? ? ? ? 49 8B 56 28"));
-    POOL_AT = &raw const POOL as u64;
-    let code = &raw mut CODE as *mut u8;
-    let far = (&raw const POOL_AT as i64 - (code as i64 + 7)) as i32;
+    let pattern = CStr::from_ptr(pattern).to_str().unwrap();
+    (POOL_AT, RESOURCES_AT) = (&raw const POOL as u64, &raw const RESOURCES as u64);
+    let (code, at) = if pattern.starts_with("48 8B 05 ? ? ? ? 8B 48 0C 3B 48 10") {
+        (&raw mut RESOURCES_CODE as *mut u8, &raw const RESOURCES_AT as i64)
+    } else {
+        assert!(pattern.starts_with("4C 8B 35 ? ? ? ? 49 8B 56 28"));
+        (&raw mut CODE as *mut u8, &raw const POOL_AT as i64)
+    };
+    let far = (at - (code as i64 + 7)) as i32;
     std::ptr::copy_nonoverlapping(far.to_le_bytes().as_ptr(), code.add(3), 4);
     *count = 1;
     code
@@ -132,6 +143,7 @@ pub unsafe extern "C" fn patternFind(pattern: *const c_char, count: *mut i32) ->
 pub unsafe extern "C" fn memRead(at: *const c_void, out: *mut c_void, size: usize) -> i32 {
     let map = MAP.lock().unwrap();
     POOL.used = (map.1.len() as u32 + OTHERS).min(POOL.size);
+    RESOURCES.used = (map.1.len() as u32 + HELD).min(RESOURCES.size);
     std::ptr::copy_nonoverlapping(at as *const u8, out as *mut u8, size);
     1
 }
@@ -185,7 +197,7 @@ pub extern "C" fn nativeCall() -> *mut u64 {
 #[no_mangle]
 pub extern "C" fn mapMarkerAdd(at: Vector3, style: u32) -> i32 {
     let mut map = MAP.lock().unwrap();
-    if unsafe { map.1.len() as u32 + OTHERS >= POOL.size } {
+    if unsafe { map.1.len() as u32 + OTHERS >= POOL.size || map.1.len() as u32 + HELD >= RESOURCES.size } {
         REFUSED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         return 0;
     }
@@ -236,6 +248,12 @@ pub extern "C" fn textLabelSet(label: u32, text: *const c_char) -> i32 {
 pub unsafe extern "C" fn testPool(size: u32, others: u32, entry: u32) {
     let _map = MAP.lock().unwrap();
     (POOL.size, OTHERS, POOL.entry) = (size, others, entry);
+}
+/// The same for what the scripts hold, `held` places besides the markers. `entry` other than 0x50: the mod cannot read it.
+#[no_mangle]
+pub unsafe extern "C" fn testResources(size: u32, held: u32, entry: u32) {
+    let _map = MAP.lock().unwrap();
+    (RESOURCES.size, HELD, RESOURCES.entry) = (size, held, entry);
 }
 static STILL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// The map of the menu is open: no script runs.

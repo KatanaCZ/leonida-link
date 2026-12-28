@@ -54,6 +54,9 @@ impl Game {
     fn pool(&self, size: u32, others: u32, entry: u32) {
         unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(u32, u32, u32)>(self.function("testPool"))(size, others, entry) };
     }
+    fn resources(&self, size: u32, held: u32, entry: u32) {
+        unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(u32, u32, u32)>(self.function("testResources"))(size, held, entry) };
+    }
     fn still(&self, still: bool) {
         unsafe { std::mem::transmute::<*mut c_void, extern "C" fn(i32)>(self.function("testStill"))(still as i32) };
     }
@@ -419,6 +422,13 @@ fn markers(game: &Game, dir: &Path) {
     game.map("a mission", |m| m.len() <= 200 - 64 && mini(m) == 26 && grouped(m) > 0);
     game.pool(1000, 0, 0x150);
     game.map("room for all", |m| m.len() == 763 && mini(m) == 26 && grouped(m) == 0);
+    // A mission takes all that was left for the scripts, though the game could have more markers: the mod gives way too
+    game.resources(1000, 237, 0x50);
+    game.map("a mission full of scripts", |m| m.len() <= 763 - 192 && mini(m) == 26 && grouped(m) > 0);
+    std::thread::sleep(Duration::from_millis(1500));
+    game.map("no more than that", |m| m.len() <= 763 - 192);
+    game.resources(5000, 0, 0x50);
+    game.map("room for all again", |m| m.len() == 763 && mini(m) == 26 && grouped(m) == 0);
     assert_eq!(game.refused(), 0, "the game never runs out of room");
     let file = std::fs::read_to_string(dir.join("leonida-link.ini")).unwrap();
     assert!(file.contains("markers = on\r\nmenu_map = all\r\nminimap = books,treasures,meteorites,flamingos,scans,vehicles,stunts,flights,labs,activities\r\nminimap_around = 25\r\n"), "{file}");
@@ -462,6 +472,21 @@ fn markers(game: &Game, dir: &Path) {
     game.map("everything", |m| m.len() > 50);
     game.press(ENTER);
     game.map("nothing", |m| m == ["the game's own 0 0 00000000"]);
+    // What the scripts hold cannot be read: the game refuses one marker, and gets places back at once
+    game.pool(1000, 0, 0x150);
+    game.resources(500, 0, 0x60);
+    game.press(ENTER);
+    let start = Instant::now();
+    while game.refused() == 0 {
+        assert!(start.elapsed() < Duration::from_secs(9), "the game refused none");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    game.map("places given back", |m| m.len() <= 500 - 256 + 1);
+    std::thread::sleep(Duration::from_millis(1500));
+    game.map("no more than that", |m| (50..=500 - 256 + 1).contains(&m.len()));
+    assert_eq!(game.refused(), 1, "the mod does not insist");
+    game.press(ENTER);
+    game.map("nothing again", |m| m == ["the game's own 0 0 00000000"]);
     game.press(BACK);
     game.until(&[], &["image", "text", "keep"]);
 }

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use crate::ingame::{self, Screen};
-use crate::markers::{Info, POOL};
+use crate::markers::{Info, POOLS};
 use crate::places::{self, Place};
 use crate::raster::Picture;
 use crate::settings::{key_name, Settings};
@@ -264,8 +264,8 @@ pub struct Calls {
     marker_info: extern "C" fn(i32, *mut Info) -> i32,
     marker_label: extern "C" fn(u32, *const c_char) -> i32,
     read: extern "C" fn(*const c_void, *mut c_void, usize) -> i32,
-    /// Where the game keeps the address of the pool of its markers. 0: not found.
-    pool_at: usize,
+    /// Where the game keeps the address of each of `POOLS`. None: not found.
+    pools_at: [Option<usize>; POOLS.len()],
 }
 
 impl Calls {
@@ -288,14 +288,15 @@ impl Calls {
             marker_info: get!(c"mapMarkerInfo"),
             marker_label: get!(c"textLabelSet"),
             read: get!(c"memRead"),
-            pool_at: 0,
+            pools_at: [None; POOLS.len()],
         };
-        let mut found = 0;
-        let at = find(POOL.as_ptr(), &mut found) as usize;
-        if at != 0 && found == 1 {
+        calls.pools_at = POOLS.map(|pool| {
+            let mut found = 0;
+            let at = find(pool.code.as_ptr(), &mut found) as usize;
             // The address is relative to the end of the instruction, 7 bytes long
-            calls.pool_at = calls.value::<i32>(at + 3).map_or(0, |far| (at + 7).wrapping_add_signed(far as isize));
-        }
+            let far = calls.value::<i32>((at != 0 && found == 1).then_some(at + 3)?)?;
+            Some((at + 7).wrapping_add_signed(far as isize))
+        });
         Some(calls)
     }
 
@@ -305,9 +306,9 @@ impl Calls {
         ((self.read)(at as *const c_void, (&raw mut out).cast(), size_of::<T>()) != 0).then_some(out)
     }
 
-    /// Where the game keeps the address of the pool of its markers.
-    pub fn pool(&self) -> Option<usize> {
-        (self.pool_at != 0).then_some(self.pool_at)
+    /// Where the game keeps the address of `POOLS[i]`.
+    pub fn pool(&self, i: usize) -> Option<usize> {
+        self.pools_at[i]
     }
 
     /// The first two cells of the answer. Only on the script's own thread.

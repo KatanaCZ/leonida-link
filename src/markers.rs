@@ -31,16 +31,32 @@ const LOOK: Duration = Duration::from_millis(1000);
 /// How long the game can take to set a new marker up.
 const SET_UP: Duration = Duration::from_secs(1);
 const AGAIN: Duration = Duration::from_secs(10);
-/// The game keeps all its markers, its own too, in a pool of a fixed size, and can crash when it finds it full. This many
-/// places in it always stay free.
-const SPARE: usize = 96;
-/// Fewer free than this: the game needed some, and markers of the mod give way.
-const TOO_FEW: usize = 64;
-/// The most markers when the pool cannot be read, on another build of the game.
+/// The most markers when the pool of the markers cannot be read, on another build of the game.
 const BLIND: usize = 100;
-/// The instruction of the game that names the pool, and where its address is in it. Found by VISE and ViceHook (MIT).
-pub const POOL: &CStr = c"4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B";
-pub const POOL_ENTRY: u32 = 0x150;
+/// The room must grow by more than this before the mod takes it back.
+const MORE: usize = 32;
+
+/// A pool of the game, of a fixed size. The game can crash when it finds one full.
+pub struct Pool {
+    /// The code of the game that names it. It starts with the instruction that has its address.
+    pub code: &'static CStr,
+    /// The size of one place in it, to know that it is the right one.
+    pub entry: u32,
+    /// This many places in it always stay free.
+    spare: usize,
+    /// Fewer free than this: the game needed some, and markers of the mod give way.
+    too_few: usize,
+}
+/// Each marker of a script takes a place in both.
+pub const POOLS: [Pool; 2] = [
+    // All the markers, the game's own too. Found by VISE and ViceHook (MIT)
+    Pool { code: c"4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", entry: 0x150, spare: 96, too_few: 64 },
+    // CGameScriptResource: all that the scripts of the game hold. A mission can take many at once. When it is full, the game
+    // makes no marker, and crashes at the next thing one of its own scripts asks for
+    Pool { code: c"48 8B 05 ? ? ? ? 8B 48 0C 3B 48 10 75 05 45 31 FF EB 11", entry: 0x50, spare: 256, too_few: 192 },
+];
+/// The places used in each of `POOLS`, and how many there are. None: it cannot be read.
+type Used = [Option<(usize, usize)>; POOLS.len()];
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -53,11 +69,17 @@ pub struct Info {
 
 /// The rest is in `host`: what calls the game.
 impl Calls {
-    /// The markers of the game, the mod's included, and how many it can have.
-    fn used(&self) -> Option<(usize, usize)> {
-        let pool = self.value::<u64>(self.pool()?)? as usize;
-        let [entry, size, used] = self.value::<[u32; 3]>(pool.checked_add(8)?)?;
-        (entry == POOL_ENTRY && used <= size && size < 20_000).then_some((used as usize, size as usize))
+    fn used(&self) -> Used {
+        std::array::from_fn(|i| {
+            let pool = self.value::<u64>(self.pool(i)?)? as usize;
+            let [entry, size, used] = self.value::<[u32; 3]>(pool.checked_add(8)?)?;
+            (entry == POOLS[i].entry && used <= size && size < 100_000).then_some((used as usize, size as usize))
+        })
+    }
+
+    /// The game has nearly no place left in one of them.
+    fn tight(&self) -> bool {
+        tight(&self.used())
     }
 
     /// Where the player stands. None while the game loads.
@@ -80,6 +102,10 @@ impl Calls {
     fn modify(&self, id: i32, modifier: u32) -> bool {
         self.native(BLIP_ADD_MODIFIER, &[id as u32 as u64, modifier as u64]).is_some_and(|out| out[0] as u8 != 0)
     }
+}
+
+fn tight(used: &Used) -> bool {
+    POOLS.iter().zip(used).any(|(pool, used)| used.is_some_and(|(used, size)| size - used < pool.too_few))
 }
 
 /// A place, and how its marker is.
@@ -199,6 +225,10 @@ impl Markers {
             self.choice = choice;
             self.dirty = true;
         }
+        // A mission can take many places at once: this cannot wait for the next look
+        if choice.on() && !self.placed.is_empty() && self.calls.tight() {
+            self.measure();
+        }
         if choice.on() && self.away.is_none() && (self.looked.is_none_or(|t| t.elapsed() >= LOOK) || self.dirty) {
             self.look();
         }
@@ -206,7 +236,7 @@ impl Markers {
             let clean = self.remove_unwanted();
             self.settled = self.add_missing() && clean;
             if self.settled && !choice.on() {
-                say(format!("no marker left{}", self.calls.used().map_or(String::new(), |(used, size)| format!(", the game has {used} of its own and room for {size}"))));
+                say(format!("no marker left, {}", held(&self.calls.used())));
             }
         }
     }
@@ -239,21 +269,22 @@ impl Markers {
     /// How many markers the mod can have. It changes with what the game needs for itself.
     fn measure(&mut self) {
         let used = self.calls.used();
-        let room = match used {
-            Some((used, size)) => (self.placed.len() + size - used).saturating_sub(SPARE),
-            None => BLIND,
-        };
-        let room = room.min(self.refused.unwrap_or(usize::MAX));
+        let mut room = self.refused.unwrap_or(usize::MAX);
+        if used[0].is_none() {
+            room = room.min(BLIND);
+        }
+        for (pool, used) in POOLS.iter().zip(&used) {
+            if let Some((used, size)) = used {
+                room = room.min((self.placed.len() + size - used).saturating_sub(pool.spare));
+            }
+        }
         let first = self.looked.is_none();
-        let free = used.map_or(usize::MAX, |(used, size)| size - used);
-        if first || (room < self.room && free < TOO_FEW) || room > self.room + SPARE - TOO_FEW {
+        let less = room < self.room && tight(&used);
+        if first || less || room > self.room + MORE {
             self.room = room;
             self.dirty = true;
-            if first {
-                say(match used {
-                    Some((used, size)) => format!("the game has {used} markers and room for {size}: {room} for the mod"),
-                    None => format!("the room for markers cannot be read on this game: {room} at most"),
-                });
+            if first || less {
+                say(format!("{}: {room} markers at most for the mod", held(&used)));
             }
         }
     }
@@ -277,7 +308,7 @@ impl Markers {
                     m.was = now;
                     true
                 }
-                (None, None) => calls.used().is_none(), // on another build of the game, the host cannot tell
+                (None, None) => calls.used()[0].is_none(), // on another build of the game, the host cannot tell
                 (Some(_), None) => false,
                 (Some(was), Some(now)) => was.style == now.style || was.sprite == now.sprite,
             }
@@ -320,7 +351,7 @@ impl Markers {
         let none = missing.is_empty();
         for want in missing {
             // The ones just removed leave the pool a little later
-            if self.placed.len() >= self.room || self.calls.used().is_some_and(|(used, size)| size - used <= TOO_FEW) {
+            if self.placed.len() >= self.room || self.calls.tight() {
                 return false;
             }
             let Mark { place, menu_only, several } = want;
@@ -344,19 +375,26 @@ impl Markers {
         none
     }
 
-    /// The game made no marker: it is loading, or it has no room for more.
+    /// The game made no marker: it is loading, or it has no room for more. Then it needs places back before it asks for one.
     fn refused(&mut self) {
         self.rest = Some(Instant::now());
         let had = self.placed.len();
-        if had == 0 || self.calls.used().is_some_and(|(used, size)| used < size) {
+        let used = self.calls.used();
+        if had == 0 || used.iter().all(|used| used.is_some_and(|(used, size)| used < size)) {
             return;
         }
-        let most = had.saturating_sub(SPARE);
+        let most = had.saturating_sub(POOLS[1].spare);
         self.refused = Some(most);
         self.room = most;
         self.dirty = true;
-        say(format!("the game refused a marker after {had}: {most} at most from now on"));
+        say(format!("the game refused a marker after {had}, {}: {most} at most from now on", held(&used)));
     }
+}
+
+/// What is used in each pool, for the log.
+fn held(used: &Used) -> String {
+    let [markers, resources] = used.map(|used| used.map_or("unknown".to_owned(), |(used, size)| format!("{used} of {size}")));
+    format!("markers of the game {markers}, script resources {resources}")
 }
 
 fn say(line: String) {
