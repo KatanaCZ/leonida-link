@@ -8,7 +8,7 @@ use std::sync::{Mutex, Once, OnceLock};
 use super::abi::{Host, Utf8};
 use super::{host, log};
 use crate::ingame::lock;
-use crate::markers::{Info, POOL, POOL_ENTRY};
+use crate::markers::{Info, POOLS};
 
 const BLIP_ADD_FOR_COORDS: u64 = 0x0969_2FFD_AAB2_62AC;
 const REMOVE_BLIP: u64 = 0xB855_5AB5_0D3C_3625;
@@ -23,8 +23,8 @@ const TEXT_LOOKUP_START: [u8; 6] = [0x41, 0x57, 0x41, 0x56, 0x41, 0x55];
 /// The number of a text table that the game takes for any.
 const ANY_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4;
 
-/// Where the game keeps the address of the pool of its markers. None: not found on this game.
-static POOL_AT: OnceLock<Option<usize>> = OnceLock::new();
+/// Where the game keeps the address of each of `POOLS`. None: not found on this game.
+static POOLS_AT: OnceLock<[Option<usize>; POOLS.len()]> = OnceLock::new();
 static TEXT_LOOKUP_AT: OnceLock<Option<usize>> = OnceLock::new();
 
 pub struct Calls(&'static Host);
@@ -33,7 +33,7 @@ pub struct Calls(&'static Host);
 /// `markers`: the player has them on, so their names are made ready before the game is played.
 pub fn prepare(markers: bool) {
     let Some(host) = host() else { return };
-    POOL_AT.get_or_init(|| find_pool(host));
+    POOLS_AT.get_or_init(|| find_pools(host));
     TEXT_LOOKUP_AT.get_or_init(|| find(host, TEXT_LOOKUP));
     if markers {
         give_names(host);
@@ -62,11 +62,13 @@ fn find(host: &Host, pattern: &str) -> Option<usize> {
     (found == 1).then_some(at[0])
 }
 
-fn find_pool(host: &'static Host) -> Option<usize> {
-    let at = find(host, POOL.to_str().ok()?)?;
-    // The address is relative to the end of the instruction, 7 bytes long
-    let far = Calls(host).value::<i32>(at + 3)?;
-    Some((at + 7).wrapping_add_signed(far as isize))
+fn find_pools(host: &'static Host) -> [Option<usize>; POOLS.len()] {
+    POOLS.map(|pool| {
+        let at = find(host, pool.code.to_str().ok()?)?;
+        // The address is relative to the end of the instruction, 7 bytes long
+        let far = Calls(host).value::<i32>(at + 3)?;
+        Some((at + 7).wrapping_add_signed(far as isize))
+    })
 }
 
 impl Calls {
@@ -80,8 +82,9 @@ impl Calls {
         self.0.read?(at, (&raw mut out).cast(), size_of::<T>()).then_some(out)
     }
 
-    pub fn pool(&self) -> Option<usize> {
-        *POOL_AT.get_or_init(|| find_pool(self.0))
+    /// Where the game keeps the address of `POOLS[i]`.
+    pub fn pool(&self, i: usize) -> Option<usize> {
+        POOLS_AT.get_or_init(|| find_pools(self.0))[i]
     }
 
     /// The first two cells of the answer. Only during a tick.
@@ -95,14 +98,14 @@ impl Calls {
 
     /// What the game holds for a marker. None when it is gone.
     pub fn info(&self, id: i32) -> Option<Info> {
-        let pool = self.value::<u64>(self.pool()?)? as usize;
+        let pool = self.value::<u64>(self.pool(0)?)? as usize;
         let entries = self.value::<u64>(pool)? as usize;
         let [entry, size] = self.value::<[u32; 2]>(pool.checked_add(8)?)?;
         let slot = id as u32 >> 8;
-        if id == 0 || entries == 0 || entry != POOL_ENTRY || slot >= size {
+        if id == 0 || entries == 0 || entry != POOLS[0].entry || slot >= size {
             return None;
         }
-        let at = entries.checked_add(slot as usize * POOL_ENTRY as usize)?;
+        let at = entries.checked_add(slot as usize * entry as usize)?;
         // Another marker in its place, or one just removed
         if self.value::<i32>(at + 0x140)? != id || self.value::<u8>(at + 0x14A)? != 0 {
             return None;

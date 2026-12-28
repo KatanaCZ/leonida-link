@@ -94,6 +94,7 @@ until_ shows 'Enter: show or hide'
 do_ letters 1; until_ hides text; test "$(grep -c ^image "$work/out/frame")" -gt 50 || fail 'the letters of the mod'
 do_ letters 0; do_ key $TAB; until_ shows 'Show an example'; for _ in 1 2 3; do do_ key $TAB; done; until_ shows 'Show the markers'
 sleep 2.2; do_ drop 0; until_ markers 62 # another save is loaded: they come back
+do_ held 4938; until_ markers 0; do_ held 0; until_ markers 62 # a mission takes all that was left for the scripts, then ends
 for _ in 1 2 3; do do_ key $TAB; done; until_ shows 'Language'; do_ key $DOWN; do_ key $LEFT; until_ shows 'Langue'
 until_ on_map '^Labos de litière\t9000\t'
 do_ key $PAD_B; until_ hides 'Langue'

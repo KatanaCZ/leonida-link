@@ -1,5 +1,5 @@
 name = "Leonida Link"
-version = "1.4.0"
+version = "1.4.1"
 author = "KatanaCZ"
 description = "Sends your story save to Leonida Tracker in the browser of this computer. Reads the save only, never changes it."
 library = "libleonida_link.so"
