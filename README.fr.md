@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.4.0" src="https://img.shields.io/badge/Version-1.4.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
+  <img alt="Version 1.4.1" src="https://img.shields.io/badge/Version-1.4.1-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
   <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="Licence GPL 3.0" src="https://img.shields.io/badge/Licence-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
@@ -42,13 +42,13 @@ Le site te guide aussi pas à pas : clique sur **Connecter le jeu**, en haut de 
 ### Windows
 
 1. Installe [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest), si tu ne l’as pas déjà.
-2. Télécharge [leonida-link-vicehook-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.0.zip).
+2. Télécharge [leonida-link-vicehook-1.4.1.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.1.zip).
 3. Ferme le jeu et copie `LeonidaLink.asi` à côté de `ViceHook.dll`, dans le dossier `mods`.
 4. Lance le jeu.
 
 ### Linux avec PengVIn
 
-1. Télécharge [leonida-link-pengvin-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.4.0.zip).
+1. Télécharge [leonida-link-pengvin-1.4.1.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.4.1.zip).
 2. Ferme le jeu et décompresse le ZIP.
 3. Dans le lanceur PengVIn, ouvre l’onglet **Mods** et clique sur **Open folder**. Copie le dossier `leonida-link` entier dans le dossier qui s’ouvre (par défaut `~/.local/share/PengVIn/mods`).
 4. Dans l’onglet **Mods**, active Leonida Link, puis lance le jeu. S’il n’est pas dans la liste, change d’onglet puis reviens.
@@ -132,7 +132,7 @@ Les repères de la mini-carte disparaissent un instant quand tu appuies sur Éch
 Cherche cette ligne dans le journal, qui est dans le dossier des mods : `ViceHook.log` sous Windows, `.pengvin/logs/leonida-link.log` sous PengVIn (le dossier `.pengvin` est caché).
 
 ```text
-Leonida Link 1.4.0: ready on 127.0.0.1:47621
+Leonida Link 1.4.1: ready on 127.0.0.1:47621
 ```
 
 - **La ligne manque** : le mod n’est pas dans le bon dossier, ou n’est pas activé dans PengVIn.

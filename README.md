@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.4.0" src="https://img.shields.io/badge/Version-1.4.0-ff5a9f?style=for-the-badge&labelColor=1d1338">
+  <img alt="Version 1.4.1" src="https://img.shields.io/badge/Version-1.4.1-ff5a9f?style=for-the-badge&labelColor=1d1338">
   <img alt="Windows ViceHook" src="https://img.shields.io/badge/Windows-ViceHook-ff7f6b?style=for-the-badge&labelColor=1d1338">
   <img alt="Linux PengVIn" src="https://img.shields.io/badge/Linux-PengVIn-ffb37c?style=for-the-badge&labelColor=1d1338">
   <a href="LICENSE"><img alt="License GPL 3.0" src="https://img.shields.io/badge/License-GPL_3.0-ffe7a6?style=for-the-badge&labelColor=1d1338"></a>
@@ -42,13 +42,13 @@ The site also guides you step by step: click **Connect the game**, at the top of
 ### Windows
 
 1. Install [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) if you don't have it yet.
-2. Download [leonida-link-vicehook-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.0.zip).
+2. Download [leonida-link-vicehook-1.4.1.zip](https://trackleonida.pages.dev/mod/leonida-link-vicehook-1.4.1.zip).
 3. Close the game and copy `LeonidaLink.asi` next to `ViceHook.dll`, in the `mods` folder.
 4. Start the game.
 
 ### Linux with PengVIn
 
-1. Download [leonida-link-pengvin-1.4.0.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.4.0.zip).
+1. Download [leonida-link-pengvin-1.4.1.zip](https://trackleonida.pages.dev/mod/leonida-link-pengvin-1.4.1.zip).
 2. Close the game and extract the ZIP.
 3. In the PengVIn launcher, open the **Mods** tab and click **Open folder**. Copy the whole `leonida-link` folder into the folder that opens (`~/.local/share/PengVIn/mods` by default).
 4. In the **Mods** tab, turn on Leonida Link, then start the game. If it isn't in the list, switch to another tab and come back.
@@ -132,7 +132,7 @@ Markers of the minimap disappear for a moment when you press Escape or `M`: the 
 Look for this line in the log, which is in the mods folder: `ViceHook.log` on Windows, `.pengvin/logs/leonida-link.log` on PengVIn (the `.pengvin` folder is hidden).
 
 ```text
-Leonida Link 1.4.0: ready on 127.0.0.1:47621
+Leonida Link 1.4.1: ready on 127.0.0.1:47621
 ```
 
 - **The line is missing**: the mod isn't in the right folder, or isn't turned on in PengVIn.
